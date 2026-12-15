@@ -2,6 +2,8 @@
 
 An open-source tactical touch-typing platform featuring structured finger-placement lessons, interactive stories, retro typing arcade mini-games, and real-time WPM velocity telemetry.
 
+Live site: https://thinktotype.pages.dev/
+
 ## Features
 
 - **Typing Practice & Live Telemetry (`/practice`, `/results`)**
