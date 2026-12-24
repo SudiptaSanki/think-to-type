@@ -35,7 +35,6 @@ function resolveTargetOrigin() {
 
 const outDir = path.resolve(process.cwd(), getArg("--out", ".redirect-dist"));
 const isCloudflare = process.argv.includes("--cloudflare");
-const includeV1 = process.argv.includes("--with-v1");
 const targetOrigin = resolveTargetOrigin();
 
 fs.rmSync(outDir, { recursive: true, force: true });
@@ -78,16 +77,6 @@ const indexHtml = `<!doctype html>
 `;
 
 fs.writeFileSync(path.join(outDir, "index.html"), indexHtml, "utf8");
-
-if (includeV1) {
-  const v1Source = path.resolve(process.cwd(), "scripts", "v1-glance.html");
-  if (!fs.existsSync(v1Source)) {
-    throw new Error("Missing scripts/v1-glance.html required for --with-v1 build");
-  }
-  const v1Dir = path.join(outDir, "v1");
-  fs.mkdirSync(v1Dir, { recursive: true });
-  fs.copyFileSync(v1Source, path.join(v1Dir, "index.html"));
-}
 
 if (path.basename(outDir).includes("netlify")) {
   fs.writeFileSync(

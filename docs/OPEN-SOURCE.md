@@ -43,13 +43,13 @@ Required Environment variables/secrets (only needed once Cloudflare deploy autom
 
 ---
 
-## 3. Vercel Redirector & `/v1` Archive Glance (Single-Repo via GitHub Actions)
+## 3. Vercel Redirector (Single-Repo via GitHub Actions)
 
-All development, PRs, issues, CI checks, and redirect deployments run strictly from **`thinktotype/think-to-type`** (`main`). No second mirror repository is required.
-1. `.github/workflows/deploy-vercel-redirector.yml` deploys **only** a minimal redirect bundle (`vercel.json`, `scripts/build-redirector.mjs`, `scripts/v1-glance.html`) to Vercel via `vercel deploy --prod` whenever those files change on `main` (or via manual dispatch). `src/`, `functions/`, `package.json`, and secrets are never uploaded to Vercel.
+All development, PRs, issues, CI checks, and redirect deployments run strictly from **`thinktotype/think-to-type`** (`main`). Both Vercel and Netlify are redirect-only and host no site or archive pages. Old versions (such as `v1.0.0` / `v1-nextjs`) are available from GitHub tags and branches only.
+1. `.github/workflows/deploy-vercel-redirector.yml` deploys **only** a minimal redirect bundle (`vercel.json`, `scripts/build-redirector.mjs`) to Vercel via a pinned `vercel` CLI version whenever those files change on `main` (or via manual dispatch). `src/`, `functions/`, `package.json`, and secrets are never uploaded to Vercel.
 2. Add repository secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` in **`thinktotype/think-to-type` -> Settings -> Secrets and variables -> Actions**.
-3. Disconnect the old personal Git integration in the Vercel Project Settings so Vercel stops waiting on a second repo, then archive or delete the old mirror repository once the Action succeeds.
-4. `vercel.json` issues an instant edge `301` redirect for `/` and every path except `/v1` (`/(?!v1(?:/|$)).+`) to `https://thinktotype.pages.dev`, while `/v1` serves `scripts/v1-glance.html` locally.
+3. Disconnect the old personal Git integration in the Vercel Project Settings so Vercel deploys strictly through `.github/workflows/deploy-vercel-redirector.yml`.
+4. `vercel.json` issues an instant edge `301` redirect for `/` and every path including `/v1` (`/:path*` -> `https://thinktotype.pages.dev/:path*`).
 
 ---
 

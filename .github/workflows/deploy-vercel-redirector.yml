@@ -6,7 +6,6 @@ on:
     paths:
       - vercel.json
       - scripts/build-redirector.mjs
-      - scripts/v1-glance.html
       - .github/workflows/deploy-vercel-redirector.yml
   workflow_dispatch:
 
@@ -49,13 +48,12 @@ jobs:
       - name: Build minimal redirect-only staging bundle
         if: steps.check-secrets.outputs.ready == 'true'
         run: |
-          node scripts/build-redirector.mjs --out .vercel-redirect --with-v1
-          test -f .vercel-redirect/v1/index.html
+          node scripts/build-redirector.mjs --out .vercel-redirect
+          test ! -e .vercel-redirect/v1/index.html
           rm -rf .vercel-stage
           mkdir -p .vercel-stage/scripts .vercel-stage/.vercel
           cp vercel.json .vercel-stage/vercel.json
           cp scripts/build-redirector.mjs .vercel-stage/scripts/build-redirector.mjs
-          cp scripts/v1-glance.html .vercel-stage/scripts/v1-glance.html
 
       - name: Deploy redirect-only bundle to Vercel production
         if: steps.check-secrets.outputs.ready == 'true'
@@ -75,4 +73,4 @@ jobs:
             );
           '
           cd .vercel-stage
-          npx --yes vercel@latest deploy --prod --yes
+          npx --yes vercel@69.10.0 deploy --prod --yes

@@ -7,16 +7,16 @@ on:
       - vercel.json
       - netlify.toml
       - scripts/build-redirector.mjs
-      - scripts/v1-glance.html
       - package.json
+      - .github/workflows/redirector.yml
   pull_request:
     branches: [main]
     paths:
       - vercel.json
       - netlify.toml
       - scripts/build-redirector.mjs
-      - scripts/v1-glance.html
       - package.json
+      - .github/workflows/redirector.yml
 
 concurrency:
   group: redirector-${{ github.ref }}
@@ -39,8 +39,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Build Vercel redirector output (with /v1 archive)
-        run: node scripts/build-redirector.mjs --out .vercel-redirect --with-v1
+      - name: Build Vercel redirector output
+        run: node scripts/build-redirector.mjs --out .vercel-redirect
 
       - name: Build Netlify redirector output
         run: node scripts/build-redirector.mjs --out .netlify-redirect
@@ -51,8 +51,8 @@ jobs:
             const fs = require("node:fs");
             const assert = require("node:assert/strict");
 
-            assert.ok(fs.existsSync(".vercel-redirect/v1/index.html"), "Missing .vercel-redirect/v1/index.html");
-            assert.ok(!fs.existsSync(".netlify-redirect/v1/index.html"), ".netlify-redirect must not include v1 archive");
+            assert.ok(!fs.existsSync(".vercel-redirect/v1/index.html"), ".vercel-redirect must not include v1/index.html");
+            assert.ok(!fs.existsSync(".netlify-redirect/v1/index.html"), ".netlify-redirect must not include v1/index.html");
 
             const redirectsFile = fs.readFileSync(".netlify-redirect/_redirects", "utf8");
             assert.ok(
@@ -63,6 +63,11 @@ jobs:
             const vercel = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
             assert.equal(vercel.framework, null, "vercel.json framework must be null");
             assert.equal(vercel.outputDirectory, ".vercel-redirect");
+            assert.equal(vercel.rewrites, undefined, "vercel.json must not define rewrites");
+            assert.ok(
+              !String(vercel.buildCommand).includes("--with-v1"),
+              "vercel.json buildCommand must not pass --with-v1"
+            );
             assert.ok(
               Array.isArray(vercel.redirects) &&
               vercel.redirects.some(
@@ -70,19 +75,21 @@ jobs:
               ),
               "Missing root 301 redirect in vercel.json"
             );
-            assert.ok(
-              vercel.redirects.some(
-                (r) =>
-                  r.source === "/((?!v1(?:/|$)).+)" &&
-                  r.destination === "https://thinktotype.pages.dev/$1" &&
-                  r.statusCode === 301
-              ),
-              "Missing non-v1 wildcard 301 redirect in vercel.json"
+            const wildcard = vercel.redirects.find(
+              (r) =>
+                r.source === "/:path*" &&
+                r.destination === "https://thinktotype.pages.dev/:path*" &&
+                r.statusCode === 301
             );
-            assert.ok(
-              Array.isArray(vercel.rewrites) &&
-              vercel.rewrites.some((r) => r.source === "/v1" && r.destination === "/v1/index.html"),
-              "Missing /v1 rewrite in vercel.json"
-            );
+            assert.ok(wildcard, "Missing wildcard 301 redirect /:path* -> https://thinktotype.pages.dev/:path*");
+            const wildcardRegex = /^\/(.*)$/;
+            for (const testPath of ["/practice", "/v1", "/some-random-path-123"]) {
+              const match = wildcardRegex.exec(testPath);
+              assert.ok(match, `Wildcard failed to match ${testPath}`);
+              assert.equal(
+                wildcard.destination.replace(":path*", match[1]),
+                `https://thinktotype.pages.dev${testPath}`
+              );
+            }
             console.log("All redirector assertions passed.");
           '

@@ -104,7 +104,7 @@ describe("Vercel live redirector target validation and instant edge redirect", (
     expect(getLiveSiteOrigin("javascript:alert(1)")).toBeNull();
   });
 
-  it("configures instant edge redirects on Netlify and Vercel while serving /v1 archive on Vercel", async () => {
+  it("configures instant edge 301 redirects for every path on Netlify and Vercel including /v1", async () => {
     const vercelConfig = JSON.parse(fs.readFileSync("vercel.json", "utf8")) as {
       framework?: string | null;
       installCommand?: string;
@@ -116,21 +116,18 @@ describe("Vercel live redirector target validation and instant edge redirect", (
     expect(vercelConfig.framework).toBeNull();
     expect(vercelConfig.installCommand).toContain("Skipping install");
     expect(vercelConfig.buildCommand).toContain("build-redirector.mjs");
-    expect(vercelConfig.buildCommand).toContain("--with-v1");
+    expect(vercelConfig.buildCommand).not.toContain("--with-v1");
     expect(vercelConfig.outputDirectory).toBe(".vercel-redirect");
+    expect(vercelConfig.rewrites).toBeUndefined();
     expect(vercelConfig.redirects).toContainEqual({
       source: "/",
       destination: "https://thinktotype.pages.dev/",
       statusCode: 301,
     });
     expect(vercelConfig.redirects).toContainEqual({
-      source: "/((?!v1(?:/|$)).+)",
-      destination: "https://thinktotype.pages.dev/$1",
+      source: "/:path*",
+      destination: "https://thinktotype.pages.dev/:path*",
       statusCode: 301,
-    });
-    expect(vercelConfig.rewrites).toContainEqual({
-      source: "/v1",
-      destination: "/v1/index.html",
     });
 
     const netlifyConfig = fs.readFileSync("netlify.toml", "utf8");
@@ -141,17 +138,22 @@ describe("Vercel live redirector target validation and instant edge redirect", (
     expect(netlifyConfig).toContain("force = true");
     expect(netlifyConfig).not.toContain("npm run build");
     expect(netlifyConfig).not.toContain('to = "/index.html"');
-    expect(fs.existsSync("scripts/v1-glance.html")).toBe(true);
+    expect(fs.existsSync("scripts/v1-glance.html")).toBe(false);
 
     const redirectorWorkflow = fs.readFileSync(".github/workflows/redirector.yml", "utf8");
-    expect(redirectorWorkflow).toContain("node scripts/build-redirector.mjs --out .vercel-redirect --with-v1");
+    expect(redirectorWorkflow).toContain("node scripts/build-redirector.mjs --out .vercel-redirect");
+    expect(redirectorWorkflow).not.toContain("--out .vercel-redirect --with-v1");
     expect(redirectorWorkflow).toContain("node scripts/build-redirector.mjs --out .netlify-redirect");
+    expect(redirectorWorkflow).toContain(".github/workflows/redirector.yml");
     expect(redirectorWorkflow).not.toContain("npm run build");
 
     const vercelWorkflow = fs.readFileSync(".github/workflows/deploy-vercel-redirector.yml", "utf8");
     expect(vercelWorkflow).toContain("github.repository == 'thinktotype/think-to-type'");
-    expect(vercelWorkflow).toContain("node scripts/build-redirector.mjs --out .vercel-redirect --with-v1");
-    expect(vercelWorkflow).toContain("vercel@latest deploy --prod --yes");
+    expect(vercelWorkflow).toContain("node scripts/build-redirector.mjs --out .vercel-redirect");
+    expect(vercelWorkflow).not.toContain("--with-v1");
+    expect(vercelWorkflow).not.toContain("v1-glance.html");
+    expect(vercelWorkflow).toContain("vercel@69.10.0 deploy --prod --yes");
+    expect(vercelWorkflow).not.toContain("vercel@latest");
     expect(vercelWorkflow).not.toContain("SudiptaSanki/think-to-type");
     expect(vercelWorkflow).not.toContain("npm run build");
 
