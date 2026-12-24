@@ -34,6 +34,10 @@ yarn-error.log*
 .dev.vars*
 !.dev.vars.example
 
+# Private operator logs, audits, and pentest notes (never commit)
+/docs/private/
+/SECURITY.local.md
+
 # Hosting tool state & redirector outputs
 .netlify
 .netlify-redirect
