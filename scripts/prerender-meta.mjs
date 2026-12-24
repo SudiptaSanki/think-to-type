@@ -274,13 +274,13 @@ for (const route of indexableRoutes) {
   uniquePaths.add(route.path);
   const outFile = route.path === "/"
     ? path.join(DIST, "index.html")
-    : path.join(DIST, route.path.replace(/^\/+/, ""), "index.html");
+    : path.join(DIST, `${route.path.replace(/^\/+/, "")}.html`);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, renderHtml(route, "index, follow"));
 }
 
 for (const route of noindexRoutes) {
-  const outFile = path.join(DIST, route.path.replace(/^\/+/, ""), "index.html");
+  const outFile = path.join(DIST, `${route.path.replace(/^\/+/, "")}.html`);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, renderHtml(route, route.robots));
 }
