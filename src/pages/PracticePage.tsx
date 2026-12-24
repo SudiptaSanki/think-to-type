@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Flame, RotateCcw, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
 import {
@@ -21,15 +21,16 @@ import {
   loadTypingSettings,
   pickQuote,
   saveTypingSettings,
+  type CaretStyle,
   type TestMode,
   type TypingSettings,
 } from "@/lib/typing/client-metrics";
 import { CommandPalette } from "@/components/typing/CommandPalette";
 import { TypingStage } from "@/components/typing/TypingStage";
-import { StarburstMark } from "@/components/TactileMotifs";
 
 const TIME_OPTIONS = [15, 30, 60, 120] as const;
 const WORD_COUNT_OPTIONS = [10, 25, 50, 100] as const;
+const TEST_MODES: readonly TestMode[] = ["time", "words", "quote", "zen"];
 
 function generatePracticeText(
   wordCount: number,
@@ -59,6 +60,320 @@ function generatePracticeText(
   }
   return result.join(" ");
 }
+
+interface PracticeMobileBarProps {
+  dimChrome: boolean;
+  wordMode: TypingContentMode;
+  testMode: TestMode;
+  targetDuration: number;
+  wordCountSetting: number;
+  isMuted: boolean;
+  onToggleSound: () => void;
+  onOpenPalette: () => void;
+}
+
+const PracticeMobileBar = memo(function PracticeMobileBar({
+  dimChrome,
+  wordMode,
+  testMode,
+  targetDuration,
+  wordCountSetting,
+  isMuted,
+  onToggleSound,
+  onOpenPalette,
+}: PracticeMobileBarProps) {
+  const modeSummary =
+    testMode === "time" ? `${targetDuration}s` : testMode === "words" ? `${wordCountSetting}w` : testMode;
+
+  return (
+    <div
+      className={`flex md:hidden items-center justify-between gap-2 mb-6 px-3.5 py-2 rounded-xl border border-[var(--page-border)] bg-[var(--card-surface-alt)] text-[var(--page-ink)] font-mono text-xs transition-opacity duration-300 ${
+        dimChrome ? "opacity-25" : "opacity-100"
+      }`}
+    >
+      <span className="truncate">
+        {wordMode} · {modeSummary}
+      </span>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-label={isMuted ? "Enable keystroke sound" : "Mute keystroke sound"}
+          className="p-2 rounded-lg text-[var(--page-ink-muted)] hover:text-[var(--page-ink)] hover:bg-[var(--page-bg-muted)]/60 transition-colors cursor-pointer"
+        >
+          {isMuted ? (
+            <VolumeX className="w-4 h-4" />
+          ) : (
+            <Volume2 className="w-4 h-4 text-[#E04F16] dark:text-[#FF6B2B]" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-lg bg-[#FF6B2B] text-[#171510] font-semibold cursor-pointer"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" /> Settings
+        </button>
+      </div>
+    </div>
+  );
+});
+
+interface PracticeToolbarProps {
+  dimChrome: boolean;
+  wordMode: TypingContentMode;
+  testMode: TestMode;
+  includePunctuation: boolean;
+  includeNumbers: boolean;
+  timerSetting: string;
+  customTime: number;
+  wordCountSetting: number;
+  caretStyle: CaretStyle;
+  isMuted: boolean;
+  onTogglePunctuation: () => void;
+  onToggleNumbers: () => void;
+  onSelectTestMode: (mode: TestMode) => void;
+  onSelectTimerSetting: (value: string) => void;
+  onChangeCustomTime: (seconds: number) => void;
+  onSelectWordCount: (count: number) => void;
+  onSelectCaretStyle: (style: CaretStyle) => void;
+  onToggleSound: () => void;
+  onOpenPalette: () => void;
+}
+
+const PracticeToolbar = memo(function PracticeToolbar({
+  dimChrome,
+  wordMode,
+  testMode,
+  includePunctuation,
+  includeNumbers,
+  timerSetting,
+  customTime,
+  wordCountSetting,
+  caretStyle,
+  isMuted,
+  onTogglePunctuation,
+  onToggleNumbers,
+  onSelectTestMode,
+  onSelectTimerSetting,
+  onChangeCustomTime,
+  onSelectWordCount,
+  onSelectCaretStyle,
+  onToggleSound,
+  onOpenPalette,
+}: PracticeToolbarProps) {
+  const showEnglishModifiers = wordMode === "english" && testMode !== "quote";
+  const inactiveBtn =
+    "text-[var(--page-ink-muted)] hover:text-[var(--page-ink)] hover:bg-[var(--page-bg-muted)]/60";
+  const activeModeBtn = "bg-[var(--page-ink)] text-[var(--page-bg)] font-semibold";
+  const activeAccentBtn = "bg-[#FF6B2B] text-[#171510] font-semibold";
+
+  return (
+    <div
+      data-testid="practice-toolbar"
+      className={`hidden md:flex flex-nowrap items-center justify-center gap-1.5 w-fit max-w-full mx-auto overflow-x-auto no-scrollbar whitespace-nowrap rounded-xl border border-[var(--page-border)] bg-[var(--card-surface-alt)] px-2.5 py-1.5 mb-10 font-mono text-xs text-[var(--page-ink)] transition-opacity duration-300 ${
+        dimChrome ? "opacity-20 hover:opacity-100" : "opacity-100"
+      }`}
+    >
+      {showEnglishModifiers && (
+        <>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onTogglePunctuation}
+              aria-pressed={includePunctuation}
+              className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                includePunctuation ? activeAccentBtn : inactiveBtn
+              }`}
+            >
+              @ punc
+            </button>
+            <button
+              type="button"
+              onClick={onToggleNumbers}
+              aria-pressed={includeNumbers}
+              className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                includeNumbers ? activeAccentBtn : inactiveBtn
+              }`}
+            >
+              # num
+            </button>
+          </div>
+          <div className="w-px h-4 bg-[var(--page-border)] shrink-0" />
+        </>
+      )}
+
+      <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Test mode">
+        {TEST_MODES.map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => onSelectTestMode(mode)}
+            aria-pressed={testMode === mode}
+            className={`px-2.5 py-1 rounded-lg capitalize transition-colors cursor-pointer ${
+              testMode === mode ? activeModeBtn : inactiveBtn
+            }`}
+          >
+            {mode}
+          </button>
+        ))}
+      </div>
+
+      {testMode === "time" && (
+        <>
+          <div className="w-px h-4 bg-[var(--page-border)] shrink-0" />
+          <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Duration">
+            {TIME_OPTIONS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => onSelectTimerSetting(String(t))}
+                aria-pressed={timerSetting === String(t)}
+                className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                  timerSetting === String(t) ? activeModeBtn : inactiveBtn
+                }`}
+              >
+                {t}s
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => onSelectTimerSetting("custom")}
+              aria-pressed={timerSetting === "custom"}
+              className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                timerSetting === "custom" ? activeModeBtn : inactiveBtn
+              }`}
+            >
+              custom
+            </button>
+            {timerSetting === "custom" && (
+              <input
+                type="number"
+                value={customTime}
+                min={15}
+                max={120}
+                aria-label="Custom timer seconds"
+                onChange={(e) =>
+                  onChangeCustomTime(Math.max(15, Math.min(120, parseInt(e.target.value, 10) || 60)))
+                }
+                className="bg-[var(--page-bg)] border border-[var(--page-border)] px-2 py-1 outline-none focus:border-[#FF6B2B] w-14 text-center rounded-lg text-[var(--page-ink)]"
+              />
+            )}
+          </div>
+        </>
+      )}
+
+      {testMode === "words" && (
+        <>
+          <div className="w-px h-4 bg-[var(--page-border)] shrink-0" />
+          <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Word count">
+            {WORD_COUNT_OPTIONS.map((count) => (
+              <button
+                key={count}
+                type="button"
+                onClick={() => onSelectWordCount(count)}
+                aria-pressed={wordCountSetting === count}
+                className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                  wordCountSetting === count ? activeModeBtn : inactiveBtn
+                }`}
+              >
+                {count}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="w-px h-4 bg-[var(--page-border)] shrink-0" />
+
+      <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Cursor style">
+        <button
+          type="button"
+          onClick={() => onSelectCaretStyle("bar")}
+          aria-pressed={caretStyle === "bar"}
+          title="Vertical line cursor"
+          className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            caretStyle === "bar" ? activeModeBtn : inactiveBtn
+          }`}
+        >
+          | line
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectCaretStyle("underline")}
+          aria-pressed={caretStyle === "underline"}
+          title="Underline cursor"
+          className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+            caretStyle === "underline" ? activeModeBtn : inactiveBtn
+          }`}
+        >
+          _ underline
+        </button>
+      </div>
+
+      <div className="w-px h-4 bg-[var(--page-border)] shrink-0" />
+
+      <div className="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={onToggleSound}
+          aria-label={isMuted ? "Enable keystroke sound" : "Mute keystroke sound"}
+          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${inactiveBtn}`}
+        >
+          {isMuted ? (
+            <VolumeX className="w-4 h-4" />
+          ) : (
+            <Volume2 className="w-4 h-4 text-[#E04F16] dark:text-[#FF6B2B]" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          aria-label="Open command palette"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${inactiveBtn}`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" /> Options
+        </button>
+      </div>
+    </div>
+  );
+});
+
+const PracticeGuideSection = memo(function PracticeGuideSection({ dimChrome }: { dimChrome: boolean }) {
+  return (
+    <section
+      aria-labelledby="practice-guide-heading"
+      className={`mt-16 pt-10 border-t border-[var(--page-border)] grid grid-cols-1 md:grid-cols-2 gap-8 transition-opacity duration-300 ${
+        dimChrome ? "opacity-20" : "opacity-100"
+      }`}
+    >
+      <div>
+        <h2 id="practice-guide-heading" className="text-lg font-semibold tracking-tight mb-3">
+          How typing speed and accuracy are measured
+        </h2>
+        <p className="text-sm text-[var(--page-ink-muted)] leading-relaxed mb-3">
+          Net WPM counts every five correctly typed characters as one standard word divided by elapsed minutes. Raw WPM measures gross keystrokes before subtracting errors, and Consistency measures how steady your per-second pace stays across the run.
+        </p>
+        <p className="text-sm text-[var(--page-ink-muted)] leading-relaxed">
+          Guests get full access to timed tests, word counts, quotes, zen mode, sound profiles, local personal bests, and daily streaks without creating an account. Signed-in accounts with a claimed username also record server-verified timed runs on the leaderboard.
+        </p>
+      </div>
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight mb-3">Keyboard shortcuts</h2>
+        <dl className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm font-mono">
+          <dt className="text-[var(--page-ink)] font-semibold">Tab + Enter</dt>
+          <dd className="text-[var(--page-ink-muted)]">Instant restart</dd>
+          <dt className="text-[var(--page-ink)] font-semibold">Esc / Ctrl+K</dt>
+          <dd className="text-[var(--page-ink-muted)]">Open options</dd>
+          <dt className="text-[var(--page-ink)] font-semibold">Backspace</dt>
+          <dd className="text-[var(--page-ink-muted)]">Fix active error (Standard)</dd>
+          <dt className="text-[var(--page-ink)] font-semibold">Shift + Enter</dt>
+          <dd className="text-[var(--page-ink-muted)]">Retry from Results screen</dd>
+        </dl>
+      </div>
+    </section>
+  );
+});
 
 export function PracticePage() {
   usePageMeta({
@@ -91,6 +406,7 @@ export function PracticePage() {
   const [settings, setSettings] = useState<TypingSettings>(() => loadTypingSettings());
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [pointerActive, setPointerActive] = useState(false);
+  const [isStageFocused, setIsStageFocused] = useState<boolean>(true);
 
   const [text, setText] = useState<string>("");
   const [quoteAttribution, setQuoteAttribution] = useState<string>("");
@@ -130,9 +446,20 @@ export function PracticePage() {
   const lastSampleSecondRef = useRef<number>(0);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { inputStateRef.current = inputState; }, [inputState]);
-  useEffect(() => { textRef.current = text; }, [text]);
-  useEffect(() => { startTimeRef.current = startTime; }, [startTime]);
+  useEffect(() => {
+    inputStateRef.current = inputState;
+  }, [inputState]);
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+  useEffect(() => {
+    startTimeRef.current = startTime;
+  }, [startTime]);
+
+  const focusStage = useCallback(() => {
+    textareaRef.current?.focus();
+    setIsStageFocused(true);
+  }, []);
 
   const updateSettings = useCallback((patch: Partial<TypingSettings>) => {
     if (patch.soundProfile !== undefined) {
@@ -151,12 +478,18 @@ export function PracticePage() {
     noticeTimerRef.current = setTimeout(() => setModeNotice(""), 2400);
   }, []);
 
-  useEffect(() => () => {
-    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
   }, []);
 
   const targetDuration = useMemo(
-    () => Math.max(15, Math.min(120, timerSetting === "custom" ? customTime : parseInt(timerSetting, 10) || 60)),
+    () =>
+      Math.max(
+        15,
+        Math.min(120, timerSetting === "custom" ? customTime : parseInt(timerSetting, 10) || 60),
+      ),
     [timerSetting, customTime],
   );
 
@@ -179,7 +512,9 @@ export function PracticePage() {
   const getRandomText = useCallback(
     (wordCount = 50) => {
       if (drillParam && wordMode === "english") {
-        const targetChars = [...new Set(drillParam.toLowerCase().replace(/[^a-z0-9]/g, "").split(""))];
+        const targetChars = [
+          ...new Set(drillParam.toLowerCase().replace(/[^a-z0-9]/g, "").split("")),
+        ];
         if (targetChars.length > 0) {
           const matching = WORD_SETS_BY_MODE.english.filter((w) =>
             targetChars.some((ch) => w.includes(ch)),
@@ -246,6 +581,7 @@ export function PracticePage() {
     lastSampleSecondRef.current = 0;
     setStreakCount(loadDailyStreak().count);
     textareaRef.current?.focus();
+    setIsStageFocused(document.activeElement === textareaRef.current);
 
     if (!canUseVerifiedChallenge) return;
 
@@ -298,7 +634,9 @@ export function PracticePage() {
     finishGuardRef.current = true;
     setIsTyping(false);
 
-    const elapsedMs = startTimeRef.current ? Math.max(100, Date.now() - startTimeRef.current) : 1000;
+    const elapsedMs = startTimeRef.current
+      ? Math.max(100, Date.now() - startTimeRef.current)
+      : 1000;
     const elapsedSec = Math.max(1, Math.round(elapsedMs / 1000));
     const typedText = inputStateRef.current.typed;
     const expectedText = textRef.current;
@@ -321,6 +659,7 @@ export function PracticePage() {
     const consistency = computeConsistency(rawHist);
     const runId = challengeIdRef.current ?? crypto.randomUUID();
 
+    setWpm(finalWpm);
     localStorage.setItem(
       "typingResults",
       JSON.stringify({
@@ -368,12 +707,14 @@ export function PracticePage() {
 
       const liveWpm = computeNetWpm(correctChars, elapsedMs);
       const liveRaw = computeRawWpm(typedLen, elapsedMs);
-      setWpm(liveWpm);
-      setElapsedSeconds(elapsedWholeSec);
+      startTransition(() => {
+        setWpm(liveWpm);
+        setElapsedSeconds(elapsedWholeSec);
 
-      if (testMode === "time") {
-        setTimeLeft(Math.max(0, targetDuration - elapsedWholeSec));
-      }
+        if (testMode === "time") {
+          setTimeLeft(Math.max(0, targetDuration - elapsedWholeSec));
+        }
+      });
 
       if (elapsedWholeSec > lastSampleSecondRef.current) {
         lastSampleSecondRef.current = elapsedWholeSec;
@@ -391,28 +732,62 @@ export function PracticePage() {
     return () => clearInterval(interval);
   }, [isTyping, targetDuration, testMode, finishPractice]);
 
-  // Global auto-focus and Ctrl/Cmd+K command palette shortcut.
+  const handleClosePalette = useCallback(() => {
+    setPaletteOpen(false);
+    textareaRef.current?.focus();
+    setIsStageFocused(true);
+  }, []);
+
+  // Global focus-wake on keypress when unfocused + Ctrl/Cmd+K options shortcut.
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setPaletteOpen((open) => !open);
+        if (paletteOpen) {
+          handleClosePalette();
+        } else {
+          setPaletteOpen(true);
+        }
         return;
       }
+
       if (paletteOpen) return;
+
+      const target = e.target;
+      const isInteractiveTarget =
+        target instanceof HTMLElement &&
+        Boolean(target.closest("button, a, input, select, textarea, [role='button']"));
+
+      if (e.key === "Escape" && !isInteractiveTarget) {
+        e.preventDefault();
+        e.stopPropagation();
+        setPaletteOpen(true);
+        return;
+      }
+
+      if (document.activeElement === textareaRef.current) return;
+      if (isInteractiveTarget) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLSelectElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.key === "Shift" ||
+        e.key === "Control" ||
+        e.key === "Alt" ||
+        e.key === "Meta" ||
+        e.key === "CapsLock" ||
+        e.key === "Tab" ||
+        /^F\d{1,2}$/.test(e.key)
       ) {
         return;
       }
-      if (e.ctrlKey || e.altKey || e.metaKey || e.key.length > 1) return;
+
+      // Focus-only wake when unfocused: clears overlay immediately without injecting a wake character.
+      e.preventDefault();
       textareaRef.current?.focus();
+      setIsStageFocused(true);
     };
     document.addEventListener("keydown", handleGlobalKeyDown);
     return () => document.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [paletteOpen]);
+  }, [handleClosePalette, paletteOpen]);
 
   const recordCharacter = useCallback(
     (character: string) => {
@@ -441,11 +816,8 @@ export function PracticePage() {
       const correctTyped = next.typed.length - next.errors.length;
       setAccuracy(computeKeystrokeAccuracy(correctTyped, next.typed.length));
 
-      if (startTimeRef.current) {
-        setWpm(computeNetWpm(correctTyped, Date.now() - startTimeRef.current));
-      }
-
-      const isBoundedRun = Boolean(challengeIdRef.current) || testMode === "words" || testMode === "quote";
+      const isBoundedRun =
+        Boolean(challengeIdRef.current) || testMode === "words" || testMode === "quote";
       if (isBoundedRun && next.typed.length >= currentText.length) {
         finishPractice();
         return;
@@ -551,285 +923,214 @@ export function PracticePage() {
     }
   }, [flashNotice, settings.difficulty]);
 
+  const handleTogglePunctuation = useCallback(() => {
+    setIncludePunctuation((prev) => !prev);
+    focusStage();
+  }, [focusStage]);
+
+  const handleToggleNumbers = useCallback(() => {
+    setIncludeNumbers((prev) => !prev);
+    focusStage();
+  }, [focusStage]);
+
+  const handleSelectTestMode = useCallback(
+    (mode: TestMode) => {
+      setTestMode(mode);
+      trackEvent("mode_select", mode);
+      focusStage();
+    },
+    [focusStage],
+  );
+
+  const handleSelectTimerSetting = useCallback(
+    (value: string) => {
+      setTimerSetting(value);
+      if (value !== "custom") {
+        focusStage();
+      }
+    },
+    [focusStage],
+  );
+
+  const handleSelectWordCount = useCallback(
+    (count: number) => {
+      setWordCountSetting(count);
+      focusStage();
+    },
+    [focusStage],
+  );
+
+  const handleSelectCaretStyle = useCallback(
+    (style: CaretStyle) => {
+      updateSettings({ caretStyle: style });
+      focusStage();
+    },
+    [focusStage, updateSettings],
+  );
+
+  const handleToggleSound = useCallback(() => {
+    updateSettings({ soundProfile: settings.soundProfile === "off" ? "tactile" : "off" });
+    focusStage();
+  }, [focusStage, settings.soundProfile, updateSettings]);
+
+  const handleSelectLanguage = useCallback(
+    (mode: TypingContentMode) => {
+      if (testMode === "quote") return;
+      setWordMode(mode);
+      trackEvent("mode_select", mode);
+      focusStage();
+    },
+    [focusStage, testMode],
+  );
+
+  const handleOpenPalette = useCallback(() => {
+    setPaletteOpen(true);
+  }, []);
+
+  const handleCapsLockChange = useCallback((on: boolean) => {
+    setCapsLockOn((prev) => (prev === on ? prev : on));
+  }, []);
+
   const dimChrome = isTyping && settings.focusDim && !pointerActive && !paletteOpen;
+
+  const totalWords = useMemo(() => (text ? text.split(" ").length : 0), [text]);
+  const wordsTyped = useMemo(() => {
+    const trimmed = inputState.typed.trim();
+    return trimmed ? Math.min(totalWords, trimmed.split(/\s+/).length) : 0;
+  }, [inputState.typed, totalWords]);
+
+  const primaryMetricValue =
+    testMode === "time"
+      ? `${timeLeft}s`
+      : testMode === "zen"
+        ? `${elapsedSeconds}s`
+        : `${wordsTyped}/${totalWords}`;
 
   return (
     <div
-      className="bg-[var(--page-bg)] text-[var(--page-ink)] min-h-full py-8 md:py-14 px-5 md:px-10"
+      className="bg-[var(--page-bg)] text-[var(--page-ink)] min-h-full py-8 sm:py-14 px-4 sm:px-8"
       onMouseMove={() => {
         if (isTyping && !pointerActive) setPointerActive(true);
       }}
     >
-      <div className="max-w-5xl mx-auto">
-        {/* Header & Live Telemetry Tickets */}
+      <div className="max-w-5xl mx-auto w-full">
+        <PracticeMobileBar
+          dimChrome={dimChrome}
+          wordMode={wordMode}
+          testMode={testMode}
+          targetDuration={targetDuration}
+          wordCountSetting={wordCountSetting}
+          isMuted={settings.soundProfile === "off"}
+          onToggleSound={handleToggleSound}
+          onOpenPalette={handleOpenPalette}
+        />
+
+        <PracticeToolbar
+          dimChrome={dimChrome}
+          wordMode={wordMode}
+          testMode={testMode}
+          includePunctuation={includePunctuation}
+          includeNumbers={includeNumbers}
+          timerSetting={timerSetting}
+          customTime={customTime}
+          wordCountSetting={wordCountSetting}
+          caretStyle={settings.caretStyle}
+          isMuted={settings.soundProfile === "off"}
+          onTogglePunctuation={handleTogglePunctuation}
+          onToggleNumbers={handleToggleNumbers}
+          onSelectTestMode={handleSelectTestMode}
+          onSelectTimerSetting={handleSelectTimerSetting}
+          onChangeCustomTime={setCustomTime}
+          onSelectWordCount={handleSelectWordCount}
+          onSelectCaretStyle={handleSelectCaretStyle}
+          onToggleSound={handleToggleSound}
+          onOpenPalette={handleOpenPalette}
+        />
+
+        {/* Compact inline telemetry strip & quiet language selector directly above the 3-line typing area */}
         <div
-          className={`flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-6 transition-opacity duration-300 ${
-            dimChrome ? "opacity-30" : "opacity-100"
-          }`}
+          data-testid="practice-telemetry"
+          className="flex flex-wrap items-baseline justify-between gap-4 mb-4 font-mono tabular-nums"
         >
-          <div>
-            <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.14em] text-[#FF6B2B] font-bold mb-2">
-              <StarburstMark className="w-4 h-4 text-[#FF6B2B]" />
-              {drillParam ? `Targeted Drill: ${drillParam.toUpperCase()}` : "Typing Dashboard"}
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-bold uppercase tracking-tight">
-              Typing Practice
-            </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--page-ink-muted)]">
-              {streakCount > 0 && (
-                <span className="inline-flex items-center gap-1 text-[#FF6B2B] font-semibold">
-                  <Flame className="w-3.5 h-3.5" /> {streakCount}-day streak
-                </span>
-              )}
-              {personalBest > 0 && (
-                <span className="inline-flex items-center gap-1 text-[var(--page-ink)] font-semibold">
-                  PB {personalBest} WPM
-                </span>
-              )}
-              {settings.difficulty !== "standard" && (
-                <span className="text-amber-600 dark:text-[#F4D35E] font-semibold">
-                  Rule: {settings.difficulty === "no-mistakes" ? "No Backspace" : "Strict Word"}
-                </span>
-              )}
-            </div>
+          <div className="flex flex-wrap items-baseline gap-4">
+            <span
+              data-testid="practice-primary-metric"
+              className="text-2xl font-bold text-[#E04F16] dark:text-[#FF6B2B]"
+            >
+              {primaryMetricValue}
+            </span>
+            <span
+              data-testid="practice-live-wpm"
+              className="text-base font-semibold text-[var(--page-ink)]"
+            >
+              {wpm} wpm
+            </span>
+            <span
+              data-testid="practice-live-acc"
+              className="text-sm text-[var(--page-ink-muted)]"
+            >
+              {accuracy}%
+            </span>
+            {drillParam && (
+              <span className="text-xs text-[#E04F16] dark:text-[#FF6B2B]">
+                Drill: {drillParam.toUpperCase()}
+              </span>
+            )}
+            {personalBest > 0 && (
+              <span className="text-xs text-[var(--page-ink-muted)]">PB {personalBest}</span>
+            )}
+            {streakCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-xs text-[var(--page-ink-muted)]">
+                <Flame className="w-3.5 h-3.5 text-[#E04F16] dark:text-[#FF6B2B]" />
+                {streakCount}d streak
+              </span>
+            )}
+            {settings.difficulty !== "standard" && (
+              <span className="text-xs text-amber-700 dark:text-[#F4D35E]">
+                {settings.difficulty === "no-mistakes" ? "No Backspace" : "Strict Word"}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-stretch gap-3 font-mono tabular-nums">
-            <div className="rounded-2xl bg-[var(--elevated-obsidian)] border border-[var(--elevated-obsidian-border)] text-[#F6EDD6] px-5 py-3 shadow-lg flex flex-col items-center min-w-[82px]">
-              <span className="text-[10px] uppercase tracking-widest text-[#EAE0C4]/70 mb-0.5">WPM</span>
-              <span className="text-2xl font-bold text-[#FF6B2B]">{wpm}</span>
-            </div>
-            <div className="rounded-2xl bg-[var(--card-surface)] border border-[var(--page-border)] text-[var(--page-ink)] px-5 py-3 shadow-md flex flex-col items-center min-w-[82px]">
-              <span className="text-[10px] uppercase tracking-widest text-[var(--page-ink-muted)] mb-0.5">ACC</span>
-              <span className="text-2xl font-bold">{accuracy}%</span>
-            </div>
-            <div className="rounded-2xl bg-[#F4D35E] text-[#171510] px-5 py-3 shadow-lg flex flex-col items-center min-w-[82px]">
-              <span className="text-[10px] uppercase tracking-widest text-[#171510]/70 mb-0.5">
-                {testMode === "time" ? "TIME" : testMode === "zen" ? "ELAPSED" : "WORDS"}
-              </span>
-              <span className="text-2xl font-bold">
-                {testMode === "time"
-                  ? `${timeLeft}s`
-                  : testMode === "zen"
-                    ? `${elapsedSeconds}s`
-                    : `${Math.min(
-                        text.split(" ").length,
-                        inputState.typed.trim() ? inputState.typed.trim().split(/\s+/).length : 0,
-                      )}/${text.split(" ").length}`}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Mobile Compact Settings Trigger */}
-        <div
-          className={`flex sm:hidden items-center justify-between gap-2 mb-5 px-4 py-2.5 rounded-2xl bg-[var(--elevated-obsidian)] border border-[var(--elevated-obsidian-border)] text-[#F6EDD6] font-mono text-xs transition-opacity duration-300 ${
-            dimChrome ? "opacity-25" : "opacity-100"
-          }`}
-        >
-          <span>
-            {wordMode} · {testMode === "time" ? `${targetDuration}s` : testMode === "words" ? `${wordCountSetting}w` : testMode}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[#FF6B2B] text-[#171510] font-bold cursor-pointer"
+          <div
+            data-testid="practice-language-selector"
+            role="group"
+            aria-label="Text language"
+            className={`flex flex-wrap items-center gap-1 font-mono text-xs transition-opacity duration-300 ${
+              dimChrome ? "opacity-25 hover:opacity-100" : "opacity-100"
+            }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" /> Settings
-          </button>
-        </div>
-
-        {/* Desktop Controls Bar */}
-        <div
-          className={`hidden sm:flex flex-wrap items-center justify-center gap-2.5 mb-6 font-mono text-xs bg-[var(--elevated-obsidian)] border border-[var(--elevated-obsidian-border)] text-[#F6EDD6] p-2.5 rounded-2xl w-fit max-w-full mx-auto shadow-lg transition-opacity duration-300 ${
-            dimChrome ? "opacity-20 hover:opacity-100" : "opacity-100"
-          }`}
-        >
-          {/* Test Mode */}
-          <div className="flex items-center gap-1 bg-black/35 rounded-xl p-1">
-            {(["time", "words", "quote", "zen"] as TestMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => {
-                  setTestMode(mode);
-                  trackEvent("mode_select", mode);
-                }}
-                className={`px-3 py-1.5 rounded-lg capitalize transition-colors cursor-pointer ${
-                  testMode === mode ? "bg-[#F6EDD6] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-
-          <div className="w-px h-6 bg-white/15" />
-
-          {/* Language / Content Mode */}
-          <div className="flex items-center gap-1 bg-black/35 rounded-xl p-1">
             {TYPING_CONTENT_MODES.map((mode) => (
               <button
                 key={mode}
                 type="button"
-                onClick={() => {
-                  setWordMode(mode);
-                  trackEvent("mode_select", mode);
-                }}
+                onClick={() => handleSelectLanguage(mode)}
                 disabled={testMode === "quote"}
-                className={`px-3 py-1.5 rounded-lg capitalize transition-colors cursor-pointer ${
-                  wordMode === mode ? "bg-[#FF6B2B] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-                } ${testMode === "quote" ? "opacity-40 cursor-not-allowed" : ""}`}
+                aria-pressed={wordMode === mode}
+                className={`px-2 py-1 rounded-md capitalize transition-colors ${
+                  wordMode === mode
+                    ? "text-[#E04F16] dark:text-[#FF6B2B] font-semibold"
+                    : "text-[var(--page-ink-muted)] hover:text-[var(--page-ink)]"
+                } ${testMode === "quote" ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`}
               >
                 {mode}
               </button>
             ))}
           </div>
-
-          {testMode !== "quote" && wordMode === "english" && (
-            <>
-              <div className="w-px h-6 bg-white/15" />
-              <div className="flex items-center gap-1 bg-black/35 rounded-xl p-1">
-                <button
-                  type="button"
-                  onClick={() => setIncludePunctuation(!includePunctuation)}
-                  className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    includePunctuation ? "bg-[#F4D35E] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-                  }`}
-                >
-                  @ punc
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIncludeNumbers(!includeNumbers)}
-                  className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    includeNumbers ? "bg-[#F4D35E] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-                  }`}
-                >
-                  # num
-                </button>
-              </div>
-            </>
-          )}
-
-          {testMode === "time" && (
-            <>
-              <div className="w-px h-6 bg-white/15" />
-              <div className="flex items-center gap-1 bg-black/35 rounded-xl p-1">
-                {TIME_OPTIONS.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTimerSetting(String(t))}
-                    className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      timerSetting === String(t) ? "bg-[#F6EDD6] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-                    }`}
-                  >
-                    {t}s
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setTimerSetting("custom")}
-                  className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                    timerSetting === "custom" ? "bg-[#F6EDD6] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-                  }`}
-                >
-                  custom
-                </button>
-              </div>
-              {timerSetting === "custom" && (
-                <input
-                  type="number"
-                  value={customTime}
-                  min={15}
-                  max={120}
-                  aria-label="Custom timer seconds"
-                  onChange={(e) => setCustomTime(Math.max(15, Math.min(120, parseInt(e.target.value, 10) || 60)))}
-                  className="bg-white/10 border border-white/20 px-2.5 py-1.5 outline-none focus:border-[#FF6B2B] w-16 text-center rounded-xl text-[#F6EDD6]"
-                />
-              )}
-            </>
-          )}
-
-          {testMode === "words" && (
-            <>
-              <div className="w-px h-6 bg-white/15" />
-              <div className="flex items-center gap-1 bg-black/35 rounded-xl p-1">
-                {WORD_COUNT_OPTIONS.map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => setWordCountSetting(count)}
-                    className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      wordCountSetting === count ? "bg-[#F6EDD6] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-                    }`}
-                  >
-                    {count}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="w-px h-6 bg-white/15" />
-
-          {/* Cursor Style (saved in local preference cookie) */}
-          <div className="flex items-center gap-1 bg-black/35 rounded-xl p-1" role="group" aria-label="Cursor style">
-            <button
-              type="button"
-              onClick={() => updateSettings({ caretStyle: "bar" })}
-              aria-pressed={settings.caretStyle === "bar"}
-              title="Vertical line cursor"
-              className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                settings.caretStyle === "bar" ? "bg-[#F6EDD6] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-              }`}
-            >
-              | line
-            </button>
-            <button
-              type="button"
-              onClick={() => updateSettings({ caretStyle: "underline" })}
-              aria-pressed={settings.caretStyle === "underline"}
-              title="Underline dash cursor"
-              className={`px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                settings.caretStyle === "underline" ? "bg-[#F6EDD6] text-[#171510] font-bold" : "text-[#EAE0C4]/75 hover:text-white"
-              }`}
-            >
-              _ underline
-            </button>
-          </div>
-
-          <div className="w-px h-6 bg-white/15" />
-
-          <button
-            type="button"
-            onClick={() =>
-              updateSettings({ soundProfile: settings.soundProfile === "off" ? "tactile" : "off" })
-            }
-            aria-label={settings.soundProfile === "off" ? "Enable keystroke sound" : "Mute keystroke sound"}
-            className="p-2 rounded-lg text-[#EAE0C4]/80 hover:text-white hover:bg-white/10 cursor-pointer"
-          >
-            {settings.soundProfile === "off" ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-[#FF6B2B]" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            aria-label="Open command palette"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#EAE0C4]/85 hover:text-white hover:bg-white/10 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" /> Options
-          </button>
         </div>
 
         {capsLockOn && (
-          <div className="mb-3 rounded-2xl flex items-center gap-2 text-[#171510] border border-[#171510]/20 bg-[#F4D35E] px-4 py-2.5 font-mono text-xs font-semibold">
+          <div className="mb-3 rounded-xl flex items-center gap-2 text-[#171510] border border-[#171510]/20 bg-[#F4D35E] px-4 py-2 font-mono text-xs font-semibold">
             <AlertCircle className="w-4 h-4 shrink-0" /> Caps Lock is on
           </div>
         )}
         {modeNotice && (
-          <div role="status" className="mb-3 rounded-2xl flex items-center gap-2 text-[#F6EDD6] border border-[#FF6B2B]/40 bg-[#171510] px-4 py-2.5 font-mono text-xs">
-            <AlertCircle className="w-4 h-4 text-[#FF6B2B] shrink-0" /> {modeNotice}
+          <div
+            role="status"
+            className="mb-3 rounded-xl flex items-center gap-2 border border-[var(--page-border)] bg-[var(--card-surface)] text-[var(--page-ink)] px-4 py-2 font-mono text-xs"
+          >
+            <AlertCircle className="w-4 h-4 text-[#E04F16] dark:text-[#FF6B2B] shrink-0" />
+            {modeNotice}
           </div>
         )}
         {challengeError && (
@@ -844,11 +1145,14 @@ export function PracticePage() {
           caretStyle={settings.caretStyle}
           smoothCaret={settings.smoothCaret}
           isActive={isTyping}
+          isFocused={isStageFocused}
+          onFocusChange={setIsStageFocused}
+          blurDisabled={paletteOpen}
           onCharacter={handleCharacter}
           onBackspace={handleBackspace}
           onRestart={initPractice}
-          onOpenPalette={() => setPaletteOpen(true)}
-          onCapsLockChange={setCapsLockOn}
+          onOpenPalette={handleOpenPalette}
+          onCapsLockChange={handleCapsLockChange}
           textareaRef={textareaRef}
         />
 
@@ -859,83 +1163,56 @@ export function PracticePage() {
         )}
 
         <div
-          className={`mt-5 flex flex-wrap justify-between items-center gap-4 text-[var(--page-ink-muted)] font-mono text-xs transition-opacity duration-300 ${
+          className={`mt-8 flex flex-col items-center gap-3 text-[var(--page-ink-muted)] font-mono text-xs transition-opacity duration-300 ${
             dimChrome ? "opacity-25" : "opacity-100"
           }`}
         >
-          <span>Tap or type directly to start on desktop, tablet, or mobile.</span>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={initPractice}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-[var(--page-ink)] hover:text-[#E04F16] dark:hover:text-[#FF6B2B] hover:bg-[var(--card-surface-alt)] font-medium transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Restart
+            </button>
             {testMode === "zen" && isTyping && (
               <button
                 type="button"
                 onClick={finishPractice}
-                className="px-3.5 py-1.5 rounded-full bg-[#FF6B2B] text-[#171510] font-bold hover:bg-[#FF844D] cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-[#FF6B2B] text-[#171510] font-semibold hover:bg-[#FF844D] transition-colors cursor-pointer"
               >
                 Finish Zen Run
               </button>
             )}
-            <button
-              type="button"
-              onClick={initPractice}
-              className="inline-flex items-center gap-1.5 text-[var(--page-ink)] hover:text-[#FF6B2B] font-semibold transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Restart
-            </button>
-            <span className="hidden sm:inline">
-              <kbd className="px-1.5 py-0.5 rounded bg-[var(--elevated-obsidian)] border border-[var(--elevated-obsidian-border)] text-[#F6EDD6]">Tab</kbd> +{" "}
-              <kbd className="px-1.5 py-0.5 rounded bg-[var(--elevated-obsidian)] border border-[var(--elevated-obsidian-border)] text-[#F6EDD6]">Enter</kbd> restart ·{" "}
-              <kbd className="px-1.5 py-0.5 rounded bg-[var(--elevated-obsidian)] border border-[var(--elevated-obsidian-border)] text-[#F6EDD6]">Esc</kbd> options
-            </span>
           </div>
+          <p className="hidden sm:flex items-center justify-center flex-wrap gap-1.5 text-center">
+            <kbd className="px-1.5 py-0.5 rounded bg-[var(--card-surface-alt)] border border-[var(--page-border)] text-[var(--page-ink)]">
+              Tab
+            </kbd>
+            <span>+</span>
+            <kbd className="px-1.5 py-0.5 rounded bg-[var(--card-surface-alt)] border border-[var(--page-border)] text-[var(--page-ink)]">
+              Enter
+            </kbd>
+            <span>to restart ·</span>
+            <kbd className="px-1.5 py-0.5 rounded bg-[var(--card-surface-alt)] border border-[var(--page-border)] text-[var(--page-ink)]">
+              Esc
+            </kbd>
+            <span>or</span>
+            <kbd className="px-1.5 py-0.5 rounded bg-[var(--card-surface-alt)] border border-[var(--page-border)] text-[var(--page-ink)]">
+              Ctrl+K
+            </kbd>
+            <span>for options</span>
+          </p>
         </div>
 
-        {/* Below-the-fold formula & shortcut reference (aids users & search comprehension) */}
-        <section
-          aria-labelledby="practice-guide-heading"
-          className={`mt-14 pt-10 border-t border-[var(--page-border)] grid grid-cols-1 md:grid-cols-2 gap-8 transition-opacity duration-300 ${
-            dimChrome ? "opacity-20" : "opacity-100"
-          }`}
-        >
-          <div>
-            <h2 id="practice-guide-heading" className="text-xl font-bold tracking-tight mb-3">
-              How typing speed and accuracy are measured
-            </h2>
-            <p className="text-sm text-[var(--page-ink-muted)] leading-relaxed mb-3">
-              Net WPM counts every five correctly typed characters as one standard word divided by elapsed minutes. Raw WPM measures gross keystrokes before subtracting errors, and Consistency measures how steady your per-second pace stays across the run.
-            </p>
-            <p className="text-sm text-[var(--page-ink-muted)] leading-relaxed">
-              Guests get full access to timed tests, word counts, quotes, zen mode, sound profiles, local personal bests, and daily streaks without creating an account. Signed-in accounts with a claimed username also record server-verified timed runs on the leaderboard.
-            </p>
-          </div>
-          <div>
-            <h2 className="text-xl font-bold tracking-tight mb-3">
-              Keyboard shortcuts
-            </h2>
-            <dl className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm font-mono">
-              <dt className="text-[var(--page-ink)] font-semibold">Tab + Enter</dt>
-              <dd className="text-[var(--page-ink-muted)]">Instant restart</dd>
-              <dt className="text-[var(--page-ink)] font-semibold">Esc / Ctrl+K</dt>
-              <dd className="text-[var(--page-ink-muted)]">Open command palette</dd>
-              <dt className="text-[var(--page-ink)] font-semibold">Backspace</dt>
-              <dd className="text-[var(--page-ink-muted)]">Fix active error (Standard)</dd>
-              <dt className="text-[var(--page-ink)] font-semibold">Shift + Enter</dt>
-              <dd className="text-[var(--page-ink-muted)]">Retry from Results screen</dd>
-            </dl>
-          </div>
-        </section>
+        <PracticeGuideSection dimChrome={dimChrome} />
       </div>
 
       <CommandPalette
         open={paletteOpen}
-        onClose={() => {
-          setPaletteOpen(false);
-          setTimeout(() => textareaRef.current?.focus(), 0);
-        }}
+        onClose={handleClosePalette}
         testMode={testMode}
-        onSelectTestMode={(mode) => {
-          setTestMode(mode);
-          trackEvent("mode_select", mode);
-        }}
+        onSelectTestMode={handleSelectTestMode}
         contentMode={wordMode}
         onSelectContentMode={(mode) => {
           setWordMode(mode);

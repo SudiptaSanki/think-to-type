@@ -11,6 +11,11 @@
   --page-border: rgba(23, 21, 16, 0.14);
   --elevated-obsidian: #171510;
   --elevated-obsidian-border: rgba(23, 21, 16, 0.15);
+  --typing-untyped: rgba(23, 21, 16, 0.38);
+  --typing-correct: #171510;
+  --typing-error: #C81E1E;
+  --typing-error-bg: rgba(200, 30, 30, 0.14);
+  --typing-caret: #E04F16;
   --bg: #0E0F12;
   --bg-2: #14161B;
   --surf: #1B1E25;
@@ -45,6 +50,11 @@ html.dark {
   --page-border: rgba(243, 241, 236, 0.12);
   --elevated-obsidian: #1C1E24;
   --elevated-obsidian-border: rgba(255, 255, 255, 0.12);
+  --typing-untyped: rgba(243, 241, 236, 0.35);
+  --typing-correct: #F3F1EC;
+  --typing-error: #F87171;
+  --typing-error-bg: rgba(248, 113, 113, 0.20);
+  --typing-caret: #FF6B2B;
 }
 
 @theme inline {
@@ -88,4 +98,23 @@ html, body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+@keyframes ttt-caret-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.12;
+  }
+}
+
+.ttt-caret-idle {
+  animation: ttt-caret-blink 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ttt-caret-idle {
+    animation: none;
+  }
 }
