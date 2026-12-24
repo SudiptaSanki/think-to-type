@@ -1,12 +1,6 @@
 name: Deploy Vercel Redirector
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - vercel.json
-      - scripts/build-redirector.mjs
-      - .github/workflows/deploy-vercel-redirector.yml
   workflow_dispatch:
 
 concurrency:
