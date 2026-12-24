@@ -40,6 +40,7 @@ export function CommandPalette({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
@@ -52,33 +53,33 @@ export function CommandPalette({
   const chip = (active: boolean) =>
     `px-3 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer ${
       active
-        ? "bg-[#FF6B2B] text-[#171510] font-bold"
-        : "bg-white/5 text-[#EAE0C4]/80 hover:bg-white/10 hover:text-[#FFFDF7]"
+        ? "bg-[#FF6B2B] text-[#171510] font-semibold"
+        : "bg-[var(--page-bg-muted)]/75 text-[var(--page-ink)] hover:bg-[var(--page-bg-muted)]"
     }`;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Practice Command Palette"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      aria-label="Practice options"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 dark:bg-black/75 backdrop-blur-xs p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-3xl bg-[var(--elevated-obsidian)] border border-[var(--elevated-obsidian-border)] text-[#F6EDD6] p-6 shadow-2xl"
+        className="w-full max-w-lg rounded-2xl bg-[var(--card-surface)] border border-[var(--page-border)] text-[var(--page-ink)] p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-white/10">
-          <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#FF6B2B] font-bold">
-            <Search className="w-4 h-4" />
-            Command Palette
+        <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--page-border)]">
+          <div className="flex items-center gap-2 font-mono text-sm font-semibold text-[var(--page-ink)]">
+            <Search className="w-4 h-4 text-[#E04F16] dark:text-[#FF6B2B]" />
+            Practice options
           </div>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Close command palette"
-            className="p-2 rounded-lg text-[#EAE0C4]/75 hover:text-[#FFFDF7] hover:bg-white/10 cursor-pointer"
+            aria-label="Close options"
+            className="p-2 rounded-lg text-[var(--page-ink-muted)] hover:text-[var(--page-ink)] hover:bg-[var(--page-bg-muted)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -86,8 +87,8 @@ export function CommandPalette({
 
         <div className="space-y-5 py-5 text-sm">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[#EAE0C4]/65 mb-2">
-              Test Mode
+            <p className="font-mono text-xs font-medium text-[var(--page-ink-muted)] mb-2">
+              Test mode
             </p>
             <div className="flex flex-wrap gap-2">
               {(["time", "words", "quote", "zen"] as TestMode[]).map((mode) => (
@@ -107,8 +108,8 @@ export function CommandPalette({
           </div>
 
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[#EAE0C4]/65 mb-2">
-              Text Language
+            <p className="font-mono text-xs font-medium text-[var(--page-ink-muted)] mb-2">
+              Language
             </p>
             <div className="flex flex-wrap gap-2">
               {TYPING_CONTENT_MODES.map((mode) => (
@@ -128,8 +129,8 @@ export function CommandPalette({
           </div>
 
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-[#EAE0C4]/65 mb-2">
-              Difficulty Rules
+            <p className="font-mono text-xs font-medium text-[var(--page-ink-muted)] mb-2">
+              Difficulty rules
             </p>
             <div className="flex flex-wrap gap-2">
               {([
@@ -151,8 +152,8 @@ export function CommandPalette({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#EAE0C4]/65 mb-2">
-                Caret Style
+              <p className="font-mono text-xs font-medium text-[var(--page-ink-muted)] mb-2">
+                Caret style
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {([
@@ -173,8 +174,8 @@ export function CommandPalette({
               </div>
             </div>
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-wider text-[#EAE0C4]/65 mb-2">
-                Keystroke Audio
+              <p className="font-mono text-xs font-medium text-[var(--page-ink-muted)] mb-2">
+                Keystroke audio
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {(["off", "tactile", "soft", "typewriter"] as SoundProfile[]).map((profile) => (
@@ -191,7 +192,7 @@ export function CommandPalette({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/10">
+          <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-[var(--page-border)]">
             <button
               type="button"
               onClick={() => onUpdateSettings({ focusDim: !settings.focusDim })}
@@ -212,9 +213,9 @@ export function CommandPalette({
                 onRestart();
                 onClose();
               }}
-              className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#F6EDD6] text-[#171510] font-mono text-xs font-bold hover:bg-white cursor-pointer"
+              className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--page-ink)] text-[var(--page-bg)] font-mono text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Restart Run
+              <RotateCcw className="w-3.5 h-3.5" /> Restart run
             </button>
           </div>
         </div>
