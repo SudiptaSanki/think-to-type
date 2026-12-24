@@ -4,7 +4,7 @@ import path from "node:path";
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, ".cf-redirect");
-const ALIAS_PROJECTS = ["think-to-type", "think2type"];
+const ALIAS_PROJECTS = ["think-to-type", "think2type", "readandtype", "read-and-type"];
 
 function run(command, args) {
   execFileSync(command, args, {
