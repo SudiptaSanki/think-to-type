@@ -1,18 +1,17 @@
-# Replace @thinktotype/maintainers with your @github-username (for a personal
-# account) or create the "maintainers" team inside the thinktotype Organization.
-* @thinktotype/maintainers
+# Account owner handle for the thinktotype personal GitHub account.
+* @thinktotype
 
 # Protected security, auth, database, and deployment boundaries
-/src/lib/auth/       @thinktotype/maintainers
-/src/lib/security/   @thinktotype/maintainers
-/src/lib/db/         @thinktotype/maintainers
-/src/lib/api/        @thinktotype/maintainers
-/functions/          @thinktotype/maintainers
-/migrations/         @thinktotype/maintainers
-/public/_routes.json @thinktotype/maintainers
-/public/_headers     @thinktotype/maintainers
-/scripts/            @thinktotype/maintainers
-/.github/            @thinktotype/maintainers
-/wrangler.*          @thinktotype/maintainers
-/vercel.json         @thinktotype/maintainers
-/netlify.toml        @thinktotype/maintainers
+/src/lib/auth/       @thinktotype
+/src/lib/security/   @thinktotype
+/src/lib/db/         @thinktotype
+/src/lib/api/        @thinktotype
+/functions/          @thinktotype
+/migrations/         @thinktotype
+/public/_routes.json @thinktotype
+/public/_headers     @thinktotype
+/scripts/            @thinktotype
+/.github/            @thinktotype
+/wrangler.*          @thinktotype
+/vercel.json         @thinktotype
+/netlify.toml        @thinktotype
