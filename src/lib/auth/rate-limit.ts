@@ -1,12 +1,12 @@
 import type { AppDb } from "@/lib/db";
-import { hmacHex } from "./crypto";
+import { pepperedHashHex } from "./crypto";
 import type { AuthEnv } from "./env";
 import { AuthError } from "./errors";
 import { logAuthEvent } from "./log";
 
 export type RateLimitAction =
   | "init" | "callback" | "create" | "username" | "session" | "logout"
-  | "challenge" | "score" | "profile" | "leaderboard";
+  | "challenge" | "score" | "profile" | "leaderboard" | "analytics";
 
 export interface RateLimitPolicy {
   limit: number;
@@ -30,6 +30,7 @@ const DEFAULTS: Record<RateLimitAction, RateLimitPolicy> = {
   score: { limit: 12, windowSeconds: 60 },
   profile: { limit: 30, windowSeconds: 60 },
   leaderboard: { limit: 60, windowSeconds: 60 },
+  analytics: { limit: 60, windowSeconds: 60 },
 };
 
 function positiveInt(value: string | undefined, fallback: number, max: number): number {
@@ -72,6 +73,7 @@ export function getRateLimitPolicy(env: AuthEnv, action: RateLimitAction): RateL
   }
   if (action === "challenge") return { limit: positiveInt(env.AUTH_CHALLENGE_LIMIT, defaults.limit, 10_000), windowSeconds: positiveInt(env.AUTH_CHALLENGE_WINDOW, defaults.windowSeconds, 86_400) };
   if (action === "score") return { limit: positiveInt(env.AUTH_SCORE_LIMIT, defaults.limit, 10_000), windowSeconds: positiveInt(env.AUTH_SCORE_WINDOW, defaults.windowSeconds, 86_400) };
+  if (action === "analytics") return { limit: positiveInt(env.AUTH_ANALYTICS_LIMIT, defaults.limit, 10_000), windowSeconds: positiveInt(env.AUTH_ANALYTICS_WINDOW, defaults.windowSeconds, 86_400) };
   if (action === "profile") return { limit: positiveInt(env.AUTH_PROFILE_LIMIT, defaults.limit, 10_000), windowSeconds: positiveInt(env.AUTH_PROFILE_WINDOW, defaults.windowSeconds, 86_400) };
   if (action === "leaderboard") return { limit: positiveInt(env.AUTH_LEADERBOARD_LIMIT, defaults.limit, 10_000), windowSeconds: positiveInt(env.AUTH_LEADERBOARD_WINDOW, defaults.windowSeconds, 86_400) };
   return {
@@ -95,7 +97,9 @@ export function rateLimitRetryAfter(
 }
 
 export async function hashRateLimitSubject(value: string, secret: string): Promise<string> {
-  return hmacHex(value, secret);
+  // Domain-separated pepper: rate-limit keys are ephemeral (per-window rows),
+  // so changing this derivation only resets the current window's counters.
+  return pepperedHashHex(value, secret, "rate-limit-subject-v1");
 }
 
 export async function enforceRateLimitForSubjects(input: {

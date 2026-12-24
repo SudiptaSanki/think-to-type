@@ -52,7 +52,12 @@ function sessionToken() {
 
 const home = await request("/");
 assert(home.ok, `Public page failed: ${home.status}`);
-assert((await home.text()).includes('<div id="root"></div>'), "Public page did not return React SPA HTML.");
+// Prerendered shells contain fallback markup inside #root (scripts/prerender-meta.mjs).
+assert((await home.text()).includes('<div id="root">'), "Public page did not return the prerendered React shell.");
+assert(
+  (home.headers.get("strict-transport-security") ?? "").includes("max-age=31536000"),
+  "HSTS header is missing.",
+);
 const reportOnly = home.headers.get("content-security-policy-report-only") ?? "";
 assert(
   reportOnly.includes("default-src 'self'") && reportOnly.includes("challenges.cloudflare.com"),
@@ -91,12 +96,41 @@ const badStart = await request("/api/auth/start", {
 });
 assert(badStart.status === 303 && badStart.headers.get("location")?.includes("/login?error=invalid_request"), "Unknown provider did not fail closed.");
 
-const noCreds = await request("/api/auth/start", {
+const googleStart = await request("/api/auth/start", {
   method: "POST",
   ...form({ provider: "google" }),
 });
-assert(noCreds.status === 303 && noCreds.headers.get("location")?.includes("/login?error=unavailable"), "Missing credentials did not fail closed.");
-console.log("PASS OAuth start validation fails closed");
+const googleLocation = googleStart.headers.get("location") ?? "";
+const missingCredentials = googleLocation.includes("/login?error=unavailable");
+let googleAuthorize = false;
+if (googleStart.status === 303 && !missingCredentials) {
+  try {
+    const authorizeUrl = new URL(googleLocation, baseUrl);
+    const redirectUri = authorizeUrl.searchParams.get("redirect_uri");
+    googleAuthorize =
+      authorizeUrl.protocol === "https:" &&
+      authorizeUrl.hostname === "accounts.google.com" &&
+      authorizeUrl.pathname === "/o/oauth2/v2/auth" &&
+      Boolean(authorizeUrl.searchParams.get("client_id")) &&
+      authorizeUrl.searchParams.get("response_type") === "code" &&
+      authorizeUrl.searchParams.get("code_challenge_method") === "S256" &&
+      Boolean(authorizeUrl.searchParams.get("state")) &&
+      Boolean(authorizeUrl.searchParams.get("code_challenge")) &&
+      Boolean(authorizeUrl.searchParams.get("nonce")) &&
+      Boolean(redirectUri?.endsWith("/api/auth/google/callback"));
+  } catch {
+    googleAuthorize = false;
+  }
+}
+assert(
+  googleStart.status === 303 && (missingCredentials || googleAuthorize),
+  "OAuth start neither failed closed nor produced a safe Google authorization redirect.",
+);
+console.log(
+  googleAuthorize
+    ? "PASS OAuth start produces a safe Google authorization redirect"
+    : "PASS OAuth start fails closed when credentials are missing",
+);
 
 const badCallback = await request("/api/auth/google/callback?state=aaaaaaaaaaaaaaaaaaaaaaaa&code=bogus");
 assert(badCallback.status === 303 && badCallback.headers.get("location")?.includes("/login?error=invalid_state"), "Invalid callback state was not rejected.");

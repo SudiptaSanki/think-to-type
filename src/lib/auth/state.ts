@@ -1,10 +1,15 @@
 import type { AppDb } from "@/lib/db";
-import { decryptString, encryptString, randomToken, sha256Hex } from "./crypto";
+import { decryptString, encryptString, pepperedHashHex, randomToken, sha256Hex } from "./crypto";
 import { AuthError } from "./errors";
 import { safeRedirectPath } from "./redirects";
 import { parseAuthProvider, type AuthProvider } from "@/types/auth";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
+
+/** Peppered ("v2:") state hash; consume falls back to legacy SHA-256 for in-flight rows. */
+async function hashOAuthState(state: string, secret: string): Promise<string> {
+  return `v2:${await pepperedHashHex(state, secret, "oauth-state-v1")}`;
+}
 
 export interface OAuthStatePayload {
   codeVerifier: string;
@@ -37,7 +42,7 @@ export async function createOAuthState(
     throw new AuthError("invalid_request", 400);
   }
   const state = randomToken(32);
-  const stateHash = await sha256Hex(state);
+  const stateHash = await hashOAuthState(state, input.secret);
   const payload: OAuthStatePayload = {
     codeVerifier: input.codeVerifier,
     nonce: input.nonce ?? null,
@@ -77,8 +82,9 @@ export async function consumeOAuthState(
 ): Promise<ConsumedOAuthState> {
   const now = input.now ?? new Date();
   if (input.state.length < 20 || input.state.length > 256) throw new AuthError("invalid_state", 400);
-  const stateHash = await sha256Hex(input.state);
-  const row = await db.consumeOAuthStateRow(stateHash, input.provider, now);
+  const row =
+    (await db.consumeOAuthStateRow(await hashOAuthState(input.state, input.secret), input.provider, now)) ??
+    (await db.consumeOAuthStateRow(await sha256Hex(input.state), input.provider, now));
   if (!row) throw new AuthError("invalid_state", 400);
 
   const provider = parseAuthProvider(row.provider);

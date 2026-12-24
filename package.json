@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:pages": "node scripts/dev-pages.mjs",
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender-meta.mjs",
     "preview": "vite preview",
     "preflight:dev": "node scripts/preflight.mjs --env dev",
     "preflight:production": "node scripts/preflight.mjs --env production",

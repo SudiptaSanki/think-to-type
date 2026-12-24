@@ -26,6 +26,9 @@ export interface FakeAuthSessionRow {
   lastUsedAt: Date;
   expiresAt: Date;
   revokedAt: Date | null;
+  familyId: string | null;
+  absoluteExpiresAt: Date | null;
+  replacedById: string | null;
 }
 
 export interface FakeRateLimitRow {
@@ -179,6 +182,8 @@ export class FakeDb implements AppDb {
     createdAt: Date;
     lastUsedAt: Date;
     expiresAt: Date;
+    familyId?: string | null;
+    absoluteExpiresAt?: Date | null;
   }): Promise<{ id: string }> {
     const session: FakeAuthSessionRow = {
       id: nextId("session"),
@@ -188,7 +193,11 @@ export class FakeDb implements AppDb {
       lastUsedAt: input.lastUsedAt,
       expiresAt: input.expiresAt,
       revokedAt: null,
+      familyId: input.familyId ?? null,
+      absoluteExpiresAt: input.absoluteExpiresAt ?? null,
+      replacedById: null,
     };
+    session.familyId ??= session.id;
     this.authSessions.push(session);
     return { id: session.id };
   }
@@ -217,6 +226,32 @@ export class FakeDb implements AppDb {
     if (!row) return false;
     row.revokedAt = now;
     return true;
+  }
+
+  async updateSessionTokenHash(id: string, tokenHash: string): Promise<void> {
+    const row = this.authSessions.find((s) => s.id === id);
+    if (row) row.tokenHash = tokenHash;
+  }
+
+  async revokeSessionForRotation(id: string, now: Date, replacedById: string): Promise<boolean> {
+    const row = this.authSessions.find(
+      (s) => s.id === id && s.revokedAt === null && s.expiresAt.getTime() > now.getTime(),
+    );
+    if (!row) return false;
+    row.revokedAt = now;
+    row.replacedById = replacedById;
+    return true;
+  }
+
+  async revokeAllFamilySessions(familyId: string, now: Date): Promise<number> {
+    let count = 0;
+    for (const s of this.authSessions) {
+      if ((s.familyId ?? s.id) === familyId && s.revokedAt === null) {
+        s.revokedAt = now;
+        count += 1;
+      }
+    }
+    return count;
   }
 
   async revokeSessionById(id: string, now: Date): Promise<void> {
@@ -357,6 +392,12 @@ export class FakeDb implements AppDb {
         entry.expiresAt.getTime() > now.getTime(),
     );
     if (c) c.startedAt = now;
+  }
+
+  async pruneExpiredTypingChallenges(before: Date): Promise<void> {
+    this.typingChallenges = this.typingChallenges.filter(
+      (c) => c.expiresAt.getTime() >= before.getTime(),
+    );
   }
 
   async findScoreByChallengeId(challengeId: string): Promise<ScoreRecord | null> {

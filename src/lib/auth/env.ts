@@ -4,6 +4,7 @@ import type { AuthEnv } from "./env-core";
 export type { AuthEnv, RateLimitBinding } from "./env-core";
 export {
   getAppEnv,
+  getOptionalAuthSecret,
   getTurnstileSecret,
   getTurnstileSiteKey,
   requireAuthSecret,

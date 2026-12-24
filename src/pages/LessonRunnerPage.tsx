@@ -6,6 +6,7 @@ import {
   Award, Star, ArrowRight, Keyboard as KeyboardIcon
 } from "lucide-react";
 import { ORDERED_CURRICULUM_LESSONS } from "@/lib/curriculum";
+import { trackEvent } from "@/lib/analytics/client";
 import { sound } from "@/lib/sound";
 
 const KEYBOARD_ROWS = [
@@ -152,6 +153,7 @@ function LessonRunnerContent({ lesson }: { lesson: CurriculumLesson }) {
           // Lesson finished!
           sound.playLevelUp();
           setIsCompleted(true);
+          trackEvent("lesson_complete", lesson.isStory ? "story" : "lesson");
 
           // Save progress to localStorage
           try {
@@ -311,9 +313,9 @@ function LessonRunnerContent({ lesson }: { lesson: CurriculumLesson }) {
               color = "text-[#D8FF3E] font-bold";
             } else if (i === userInput.length) {
               if (errorIndex === i) {
-                color = "text-red-500 bg-red-500/20 font-bold";
+                color = "text-red-400 bg-red-500/20 font-bold";
               } else {
-                color = "text-foreground bg-[#D8FF3E]/25 border-b-2 border-[#D8FF3E] font-bold";
+                color = "text-[#FFFDF7] bg-[#D8FF3E]/25 border-b-2 border-[#D8FF3E] font-bold";
               }
             }
             return (

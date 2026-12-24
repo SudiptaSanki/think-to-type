@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /login
+Disallow: /profile
+Disallow: /results
+
+Sitemap: https://thinktotype.pages.dev/sitemap.xml

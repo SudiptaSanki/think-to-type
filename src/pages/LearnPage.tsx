@@ -5,6 +5,7 @@ import {
   CheckCircle2, Sparkles, Search, ArrowRight,
 } from "lucide-react";
 import { ORDERED_CURRICULUM_LESSONS } from "@/lib/curriculum";
+import { usePageMeta } from "@/lib/seo/usePageMeta";
 import { ContourPattern, StarburstMark } from "@/components/TactileMotifs";
 
 // Plant SVG Icons for different growth stages
@@ -55,6 +56,12 @@ const TreeIcon = ({ className }: { className?: string }) => (
 );
 
 export function LearnPage() {
+  usePageMeta({
+    title: "Touch Typing Academy & Lessons | Think to Type",
+    description:
+      "Learn touch typing step by step from home-row anchors (F and J) through top row, bottom row, numbers, interactive stories, and developer syntax.",
+    path: "/learn",
+  });
   const [selectedTrack, setSelectedTrack] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [completedSlugs, setCompletedSlugs] = useState<string[]>([]);

@@ -31,6 +31,8 @@ export interface AuthEnv {
   AUTH_USERNAME_WINDOW?: string;
   AUTH_SESSION_LIMIT?: string;
   AUTH_SESSION_WINDOW?: string;
+  AUTH_ANALYTICS_LIMIT?: string;
+  AUTH_ANALYTICS_WINDOW?: string;
   AUTH_LOGOUT_LIMIT?: string;
   AUTH_LOGOUT_WINDOW?: string;
   AUTH_CHALLENGE_LIMIT?: string;
@@ -54,6 +56,12 @@ export function requireAuthSecret(env: AuthEnv): string {
   const secret = env.AUTH_SECRET?.trim();
   if (!secret || secret.length < 32) throw new AuthConfigError();
   return secret;
+}
+
+/** Optional secret for paths that must keep working (legacy hashes) without one. */
+export function getOptionalAuthSecret(env: AuthEnv): string | undefined {
+  const secret = env.AUTH_SECRET?.trim();
+  return secret && secret.length >= 32 ? secret : undefined;
 }
 
 export function requireProviderCredentials(env: AuthEnv, provider: AuthProvider) {

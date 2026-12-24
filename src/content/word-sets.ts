@@ -10,6 +10,14 @@ export const ENGLISH_WORDS: readonly string[] = [
   "now", "look", "only", "come", "its", "over", "think", "also", "back", "after", "use", "two", "how", "our", "work", "first", "well",
   "way", "even", "new", "want", "because", "any", "these", "give", "day", "most", "us", "are", "is", "was", "right", "lead", "under",
   "thing", "never", "seem", "run", "person", "school", "great", "ask", "late", "keep", "interest", "small", "much", "where", "through",
+  "move", "live", "believe", "hold", "bring", "happen", "next", "without", "before", "large", "million", "must", "home", "water",
+  "room", "write", "mother", "area", "money", "story", "young", "fact", "month", "different", "lot", "study", "book", "eye", "job",
+  "word", "business", "issue", "side", "kind", "head", "house", "service", "friend", "father", "power", "hour", "game", "line", "end",
+  "among", "ever", "stand", "bad", "lose", "however", "member", "pay", "law", "meet", "car", "city", "almost", "include", "continue",
+  "set", "later", "community", "name", "five", "once", "white", "least", "learn", "real", "change", "team", "minute", "best", "several",
+  "idea", "body", "information", "nothing", "ago", "social", "understand", "whether", "watch", "together", "follow", "around", "stop",
+  "face", "create", "public", "already", "speak", "others", "read", "level", "allow", "add", "office", "spend", "door", "health", "art",
+  "sure", "history", "party", "within", "grow", "result", "open", "morning", "walk", "reason", "low", "win", "research", "early", "food",
 ];
 
 export const JAVASCRIPT_SNIPPETS: readonly string[] = [

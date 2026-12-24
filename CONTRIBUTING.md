@@ -8,7 +8,7 @@ Everything lives in this single repository, organized into clean modules so writ
 |---|---|---|
 | `src/content/` | Stories (`stories.ts`), finger drills (`lessons.ts`), and practice word/code sets (`word-sets.ts`) | Validated by `tests/content.test.ts` |
 | `src/modules/arcade/` | Playable typing mini-games (`games/*.tsx`), registry (`registry.ts`), and runner | Validated by `tests/arcade.test.ts` |
-| `src/pages/` & `src/components/` | React Router pages, Practice engine, Results velocity chart, Profile & Leaderboard UI | Tested locally & on Netlify Deploy Previews |
+| `src/pages/` & `src/components/` | React Router pages, Practice engine, Results velocity chart, Profile & Leaderboard UI | Tested locally with Vite and Cloudflare Pages previews |
 | `src/lib/` & `functions/api/` | Auth, sessions, rate limiting, scoring verification, and serverless API endpoints | Protected by `.github/CODEOWNERS` |
 
 ## Local Development
@@ -21,9 +21,9 @@ npm run dev
 
 Visit `http://localhost:3000`. All typing practice, curriculum lessons, stories, and arcade mini-games work locally without OAuth keys.
 
-## Live Netlify Deploy Previews on Pull Requests
+## Pull Request Previews
 
-When you open a Pull Request against `staging` or `main`, **Netlify** automatically builds a unique Deploy Preview URL (`deploy-preview-<id>--<site>.netlify.app`) for your branch so you and maintainers can test UI, story, and mini-game changes live in the browser. (In preview mode without a live database, login and persistent score history safely stay in read-only sandbox mode.)
+Test UI, story, and mini-game changes locally with `npm run dev` (or `npm run build` + `npm run dev:pages` for full-stack API/D1 testing). Non-production preview branches automatically stay out of search indexing (`noindex, nofollow`).
 
 ## Verification Checklist Before Opening a PR
 

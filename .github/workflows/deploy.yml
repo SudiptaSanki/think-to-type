@@ -1,17 +1,16 @@
-name: Deploy Staging & Production
+name: Deploy Production
 
 on:
   push:
-    branches: [staging, main]
+    branches: [main]
   workflow_dispatch:
     inputs:
       target:
         description: Deployment environment
         required: true
-        default: staging
+        default: production
         type: choice
         options:
-          - staging
           - production
 
 concurrency:
@@ -22,56 +21,6 @@ permissions:
   contents: read
 
 jobs:
-  deploy-staging:
-    name: Deploy to Staging
-    if: >-
-      vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' &&
-      (github.ref == 'refs/heads/staging' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'staging'))
-    runs-on: ubuntu-latest
-    environment: staging
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - run: npm ci
-      - run: npm test
-
-      - name: Materialize staging Wrangler config from Environment vars
-        env:
-          D1_ID: ${{ vars.STAGING_D1_DATABASE_ID }}
-          APP_ORIGIN: ${{ vars.STAGING_APP_ORIGIN }}
-          TURNSTILE_SITE_KEY: ${{ vars.STAGING_TURNSTILE_SITE_KEY }}
-        run: |
-          node -e '
-            const fs = require("fs");
-            for (const key of ["D1_ID", "APP_ORIGIN", "TURNSTILE_SITE_KEY"]) {
-              if (!process.env[key]) throw new Error("Missing Environment var: " + key);
-            }
-            let cfg = fs.readFileSync("wrangler.staging.jsonc.example", "utf8");
-            cfg = cfg
-              .replace("REPLACE_WITH_STAGING_D1_DATABASE_ID", process.env.D1_ID)
-              .replace("https://think-to-type-staging.pages.dev", process.env.APP_ORIGIN)
-              .replace("REPLACE_WITH_TURNSTILE_SITE_KEY", process.env.TURNSTILE_SITE_KEY);
-            fs.writeFileSync("wrangler.staging.jsonc", cfg);
-          '
-
-      - name: Apply staging D1 migrations
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler d1 migrations apply think-to-type-staging --remote --config wrangler.staging.jsonc
-
-      - name: Run staging preflight & deploy Pages
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run deploy:staging
-
   deploy-production:
     name: Deploy to Production (Requires Maintainer Approval)
     if: >-

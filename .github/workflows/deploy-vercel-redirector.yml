@@ -1,0 +1,78 @@
+name: Deploy Vercel Redirector
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - vercel.json
+      - scripts/build-redirector.mjs
+      - scripts/v1-glance.html
+      - .github/workflows/deploy-vercel-redirector.yml
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-redirector-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-vercel-redirector:
+    name: Deploy redirect-only output to Vercel
+    if: github.repository == 'thinktotype/think-to-type'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout canonical repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify Vercel secrets are configured
+        id: check-secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "${VERCEL_TOKEN:-}" ] || [ -z "${VERCEL_ORG_ID:-}" ] || [ -z "${VERCEL_PROJECT_ID:-}" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Vercel redirector deploy: configure VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID in GitHub Actions secrets."
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build minimal redirect-only staging bundle
+        if: steps.check-secrets.outputs.ready == 'true'
+        run: |
+          node scripts/build-redirector.mjs --out .vercel-redirect --with-v1
+          test -f .vercel-redirect/v1/index.html
+          rm -rf .vercel-stage
+          mkdir -p .vercel-stage/scripts .vercel-stage/.vercel
+          cp vercel.json .vercel-stage/vercel.json
+          cp scripts/build-redirector.mjs .vercel-stage/scripts/build-redirector.mjs
+          cp scripts/v1-glance.html .vercel-stage/scripts/v1-glance.html
+
+      - name: Deploy redirect-only bundle to Vercel production
+        if: steps.check-secrets.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            fs.writeFileSync(
+              ".vercel-stage/.vercel/project.json",
+              JSON.stringify({
+                orgId: process.env.VERCEL_ORG_ID,
+                projectId: process.env.VERCEL_PROJECT_ID
+              })
+            );
+          '
+          cd .vercel-stage
+          npx --yes vercel@latest deploy --prod --yes

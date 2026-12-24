@@ -44,8 +44,7 @@ export function GlobalErrorFallback({ retry }: ErrorFallbackProps) {
   return (
     <main
       role="alert"
-      className="grid min-h-screen place-items-center px-6 py-20"
-      style={{ backgroundColor: "#0E0F12", color: "#F2EFE9", fontFamily: "system-ui, sans-serif" }}
+      className="grid min-h-screen place-items-center px-6 py-20 bg-[#0E0F12] text-[#F2EFE9] font-sans"
     >
       <section className="w-full max-w-2xl rounded-2xl border border-white/10 bg-white/[0.03] p-7 sm:p-12">
         <p className="font-mono text-xs text-[#FBBF24]">

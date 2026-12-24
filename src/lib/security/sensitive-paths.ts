@@ -5,6 +5,10 @@ const BLOCKED_SEGMENTS = new Set([
   ".next",
   ".open-next",
   ".wrangler",
+  ".ssh",
+  ".aws",
+  ".docker",
+  ".kube",
   "git",
   "env",
   "admin",
@@ -24,6 +28,9 @@ const BLOCKED_FILES = new Set([
   ".gitignore",
   ".gitattributes",
   ".npmrc",
+  "id_rsa",
+  "id_ed25519",
+  "id_ecdsa",
   "admin.php",
   "adminer.php",
   "administrator.php",
@@ -88,6 +95,18 @@ export function isSensitiveRequestPath(pathname: string): boolean {
     return true;
   }
   if (segments.some((segment) => /^wrangler(?:\.[a-z0-9_-]+)?\.jsonc?$/.test(segment))) {
+    return true;
+  }
+  if (
+    segments.some(
+      (segment) =>
+        segment === "config" ||
+        segment.startsWith("config.") ||
+        segment.startsWith("id_rsa") ||
+        segment.startsWith("id_ed25519") ||
+        segment.startsWith("id_ecdsa"),
+    )
+  ) {
     return true;
   }
   return segments.some((segment) => BLOCKED_EXTENSIONS.some((extension) => segment.endsWith(extension)));

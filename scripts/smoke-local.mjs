@@ -13,14 +13,22 @@ const pages = [
   "/profile",
   "/leaderboard",
   "/login",
+  "/guides",
+  "/guides/how-wpm-accuracy-consistency-work",
+  "/privacy",
+  "/terms",
+  "/about",
+  "/contact",
 ];
 
 for (const path of pages) {
   const response = await fetch(new URL(path, baseUrl));
   if (!response.ok) throw new Error(`${path} returned ${response.status}`);
   const body = await response.text();
-  if (!body.includes('<div id="root"></div>')) {
-    throw new Error(`${path} did not serve the React SPA shell.`);
+  // Prerendered shells contain fallback markup inside #root (see
+  // scripts/prerender-meta.mjs); assert the mount point, not an empty div.
+  if (!body.includes('<div id="root">')) {
+    throw new Error(`${path} did not serve the prerendered React shell.`);
   }
   console.log(`PASS ${path}`);
 }

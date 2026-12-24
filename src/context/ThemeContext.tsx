@@ -8,6 +8,7 @@ import {
   type ResolvedTheme,
   type ThemePreference,
 } from "@/lib/theme";
+import { trackEvent } from "@/lib/analytics/client";
 
 interface ThemeContextValue {
   theme: ThemePreference;
@@ -42,6 +43,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const setTheme = useCallback((next: ThemePreference) => {
     setThemeState(next);
+    trackEvent("theme_toggle", next);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {

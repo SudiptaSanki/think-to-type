@@ -148,10 +148,12 @@ describe("Vercel live redirector target validation and instant edge redirect", (
     expect(redirectorWorkflow).toContain("node scripts/build-redirector.mjs --out .netlify-redirect");
     expect(redirectorWorkflow).not.toContain("npm run build");
 
-    const mirrorWorkflow = fs.readFileSync(".github/workflows/mirror-vercel.yml", "utf8");
-    expect(mirrorWorkflow).toContain("github.repository == 'thinktotype/think-to-type'");
-    expect(mirrorWorkflow).toContain("SudiptaSanki/think-to-type.git");
-    expect(mirrorWorkflow).not.toContain("npm run build");
+    const vercelWorkflow = fs.readFileSync(".github/workflows/deploy-vercel-redirector.yml", "utf8");
+    expect(vercelWorkflow).toContain("github.repository == 'thinktotype/think-to-type'");
+    expect(vercelWorkflow).toContain("node scripts/build-redirector.mjs --out .vercel-redirect --with-v1");
+    expect(vercelWorkflow).toContain("vercel@latest deploy --prod --yes");
+    expect(vercelWorkflow).not.toContain("SudiptaSanki/think-to-type");
+    expect(vercelWorkflow).not.toContain("npm run build");
 
     const html = renderToStaticMarkup(
       createElement(VercelRedirect, { targetOrigin: "https://thinktotype.pages.dev" }),

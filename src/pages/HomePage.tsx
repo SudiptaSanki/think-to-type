@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { HeroKeyboardStage, type HeroStageMode } from "@/components/HeroKeyboardStage";
 import { ContourPattern, StarburstMark } from "@/components/TactileMotifs";
+import { usePageMeta } from "@/lib/seo/usePageMeta";
 
 const HERO_KEYBOARD_BG =
   "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80";
@@ -218,6 +219,12 @@ const ARCADE_MODES = [
 ];
 
 export function HomePage() {
+  usePageMeta({
+    title: "Think to Type | Free Typing Speed Test, Academy & Arcade",
+    description:
+      "Measure WPM and accuracy with distraction-free typing tests, guided touch-typing lessons, code drills, and five typing arcade games. Free with no sign-up required.",
+    path: "/",
+  });
   const [heroMode, setHeroMode] = useState<HeroStageMode>("practice");
   const [openWhyIndex, setOpenWhyIndex] = useState(0);
   const [returnSlideIndex, setReturnSlideIndex] = useState(0);

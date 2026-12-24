@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decryptString } from "@/lib/auth/crypto";
+import { base64UrlDecode, base64UrlEncode, decryptString } from "@/lib/auth/crypto";
 import { createOAuthState, consumeOAuthState } from "@/lib/auth/state";
 import { FakeDb } from "./helpers/fake-db";
 
@@ -119,8 +119,9 @@ describe("OAuth state", () => {
       secret,
     });
     const parts = prisma.oauthStates[0].encryptedPayload.split(".");
-    const last = parts[2].slice(-1);
-    parts[2] = `${parts[2].slice(0, -1)}${last === "A" ? "B" : "A"}`;
+    const ciphertext = base64UrlDecode(parts[2]);
+    ciphertext[0] ^= 1;
+    parts[2] = base64UrlEncode(ciphertext);
     prisma.oauthStates[0].encryptedPayload = parts.join(".");
 
     await expect(

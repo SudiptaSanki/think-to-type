@@ -1,4 +1,5 @@
 import { cookieName, SESSION_COOKIE_BASE, setSessionCookie } from "@/lib/auth/cookies";
+import { getOptionalAuthSecret } from "@/lib/auth/env-core";
 import { requireD1Db, type PagesBindings } from "@/lib/auth/request";
 import { noStoreJson } from "@/lib/auth/responses";
 import { createSession } from "@/lib/auth/session";
@@ -120,7 +121,10 @@ export async function handleAuthFixture(
 
   const expired = url.searchParams.has("expired");
   const expiresAt = new Date(Date.now() + (expired ? -1_000 : 10 * 60_000));
-  const session = await createSession(db, user.id, { expiresAt });
+  const session = await createSession(db, user.id, {
+    expiresAt,
+    secret: getOptionalAuthSecret(bindings),
+  });
 
   const secure = url.protocol === "https:";
   const response = noStoreJson({

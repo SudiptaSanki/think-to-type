@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Award, Clock, Medal, Trophy, User } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { usePageMeta } from "@/lib/seo/usePageMeta";
 import { ContourPattern, StarburstMark } from "@/components/TactileMotifs";
 
 interface LeaderboardApiScore {
@@ -23,6 +24,12 @@ const MODE_FILTERS = [
 ] as const;
 
 export function LeaderboardPage() {
+  usePageMeta({
+    title: "Typing Leaderboard | Think to Type",
+    description:
+      "Compare verified WPM and accuracy standings across English, JavaScript, Python, and HTML typing modes.",
+    path: "/leaderboard",
+  });
   const { previewMode } = useAuth();
   const [selectedMode, setSelectedMode] = useState<string>("all");
   const [leaders, setLeaders] = useState<Array<{ rank: number; name: string; wpm: number; acc: number }>>([]);

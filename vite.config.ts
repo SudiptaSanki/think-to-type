@@ -26,6 +26,9 @@ export default defineConfig({
     "import.meta.env.VITE_NETLIFY_CONTEXT": JSON.stringify(
       process.env.VITE_NETLIFY_CONTEXT ?? process.env.CONTEXT ?? "",
     ),
+    "import.meta.env.VITE_CF_BEACON_TOKEN": JSON.stringify(
+      process.env.VITE_CF_BEACON_TOKEN ?? "",
+    ),
   },
   build: {
     outDir: "dist",

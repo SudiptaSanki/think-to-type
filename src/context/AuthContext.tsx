@@ -47,7 +47,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const response = await fetch("/api/auth/session", { cache: "no-store" });
+      let response = await fetch("/api/auth/session", { cache: "no-store" });
+      if (response.status === 409) {
+        // Another request won the 24h rotation race and its Set-Cookie has
+        // updated the cookie jar; retry once with the fresh token.
+        response = await fetch("/api/auth/session", { cache: "no-store" });
+      }
       if (response.status === 404) {
         // Plain static Vite preview without Pages Functions running.
         setPreviewMode(true);

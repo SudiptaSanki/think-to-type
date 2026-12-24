@@ -22,7 +22,14 @@
     "/wrangler.*",
     "/package.json",
     "/package-lock.json",
-    "/backup*"
+    "/backup*",
+    "/.ssh*",
+    "/.aws*",
+    "/.docker*",
+    "/.kube*",
+    "/config*",
+    "/id_rsa*",
+    "/id_ed25519*"
   ],
   "exclude": []
 }

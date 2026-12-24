@@ -240,9 +240,9 @@ export function ProfileClient({
               )}
             </div>
 
-          <h2 className="text-2xl font-medium tracking-tight uppercase mb-1">
+          <h1 className="text-2xl font-medium tracking-tight uppercase mb-1">
             {user?.name || "Guest User"}
-          </h2>
+          </h1>
 
           {user?.email && (
             <span className="font-mono text-xs text-muted mb-4 block">{user.email}</span>

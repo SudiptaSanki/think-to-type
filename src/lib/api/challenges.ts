@@ -82,6 +82,9 @@ export async function handleCreateChallenge(
       ? punctuation && numbers ? "hard" : punctuation || numbers ? "medium" : "easy"
       : mode;
     const now = new Date();
+    if (Math.random() < 0.02) {
+      await auth.db.pruneExpiredTypingChallenges(now).catch(() => undefined);
+    }
     const prompt = createTypingPrompt({ mode: mode as TypingContentMode, durationSeconds, punctuation, numbers });
     const challenge = await auth.db.createTypingChallenge({
       id: randomToken(32),

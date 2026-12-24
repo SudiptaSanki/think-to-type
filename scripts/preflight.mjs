@@ -12,7 +12,7 @@
  *   --first-deploy   allow first deployment before secrets exist
  *
  * Production additionally requires:
- *   CONFIRM_PRODUCTION=think-to-type-production
+ *   CONFIRM_PRODUCTION=thinktotype-production
  */
 
 import { execFileSync } from "node:child_process";
@@ -208,8 +208,11 @@ function checkBuildArtifacts(outputDir) {
     fail(`${outputDir}/_headers is missing`);
   } else {
     const headersText = fs.readFileSync(headersPath, "utf8");
-    if (!headersText.includes("Content-Security-Policy-Report-Only")) {
-      fail(`${outputDir}/_headers is missing Content-Security-Policy-Report-Only`);
+    if (
+      !headersText.includes("Content-Security-Policy:") &&
+      !headersText.includes("Content-Security-Policy-Report-Only:")
+    ) {
+      fail(`${outputDir}/_headers is missing Content-Security-Policy header`);
     } else {
       ok(`${outputDir}/_headers defines baseline security and CSP headers`);
     }
@@ -232,7 +235,7 @@ function checkBuildArtifacts(outputDir) {
     "yarn.lock", "bun.lockb", "tsconfig.json", "vite.config.ts", "readme.md", "wp-config.php",
     "xmlrpc.php", "admin.php", "adminer.php", "administrator.php",
   ]);
-  const forbiddenExtensions = [".db", ".sqlite", ".sqlite3", ".sql", ".pem", ".key", ".p12", ".pfx", ".bak", ".backup", ".orig"];
+  const forbiddenExtensions = [".db", ".sqlite", ".sqlite3", ".sql", ".pem", ".key", ".p12", ".pfx", ".bak", ".backup", ".orig", ".map"];
   const forbidden = assets.filter((file) => {
     const relative = path.relative(absDir, file);
     const segments = relative.split(path.sep).map((segment) => segment.toLowerCase());
@@ -250,6 +253,47 @@ function checkBuildArtifacts(outputDir) {
     fail(`${forbidden.length} sensitive or blocked-path asset(s) found inside ${outputDir}`);
   } else {
     ok(`${outputDir} contains no secrets, repository metadata, config, or backup files`);
+  }
+
+  // Content scan: filenames alone miss a secret pasted into a bundle or HTML.
+  // Report only file names + pattern index, never the matched content.
+  const secretPatterns = [
+    /GOCSPX-[A-Za-z0-9_-]{10,}/,
+    /ghp_[A-Za-z0-9]{20,}/,
+    /github_pat_[A-Za-z0-9_]{20,}/,
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+    /\bAUTH_SECRET\s*[:=]/,
+    /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/,
+  ];
+  const textExtensions = new Set([".js", ".mjs", ".html", ".json", ".txt", ".xml", ".css", ".svg"]);
+  const findings = [];
+  for (const file of assets) {
+    if (!textExtensions.has(path.extname(file).toLowerCase())) continue;
+    let text;
+    try {
+      text = fs.readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    const patternIndex = secretPatterns.findIndex((pattern) => pattern.test(text));
+    if (patternIndex >= 0) {
+      findings.push(`${path.relative(absDir, file)} (pattern #${patternIndex + 1})`);
+    }
+  }
+  if (findings.length > 0) {
+    fail(`secret-like content found in build output: ${findings.join(", ")}`);
+  } else {
+    ok(`${outputDir} content scan found no secret-like patterns`);
+  }
+}
+
+function checkMigrations() {
+  const required = ["0005_daily_telemetry.sql", "0006_authsession_family.sql"];
+  const missing = required.filter((name) => !fs.existsSync(path.join(ROOT, "migrations", name)));
+  if (missing.length > 0) {
+    fail(`missing D1 migration(s): ${missing.join(", ")}`);
+  } else {
+    ok("required D1 migrations present (0005 telemetry, 0006 session families)");
   }
 }
 
@@ -409,6 +453,7 @@ function main() {
     checkD1(config, "think-to-type-staging-local");
     checkPagesRoutes(path.join(ROOT, "public", "_routes.json"), "public/_routes.json");
     checkRateLimits(config);
+    checkMigrations();
     if (!skipBuild) checkBuildArtifacts(config.pages_build_output_dir);
     else warn("build artifact check skipped");
   }
@@ -423,6 +468,7 @@ function main() {
     checkD1(config, "think-to-type-production");
     checkPagesRoutes(path.join(ROOT, "public", "_routes.json"), "public/_routes.json");
     checkRateLimits(config);
+    checkMigrations();
     checkLocalFixtureFlagsDisabled(config);
     checkVars(config, REQUIRED_VARS);
     if (!skipBuild) checkBuildArtifacts(config.pages_build_output_dir);

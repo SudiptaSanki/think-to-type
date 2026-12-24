@@ -21,6 +21,12 @@ export interface AuthSessionRecord {
   lastUsedAt: Date;
   expiresAt: Date;
   revokedAt: Date | null;
+  /** Rotation family identifier (first session id in the chain). Null on pre-0006 rows. */
+  familyId: string | null;
+  /** Hard lifetime cap across rotations. Null on pre-0006 rows. */
+  absoluteExpiresAt: Date | null;
+  /** Session id that replaced this one during rotation, if any. Null otherwise. */
+  replacedById: string | null;
 }
 
 export interface AuthSessionWithUser extends AuthSessionRecord {
@@ -142,9 +148,14 @@ export interface AppDb {
     createdAt: Date;
     lastUsedAt: Date;
     expiresAt: Date;
+    familyId?: string | null;
+    absoluteExpiresAt?: Date | null;
   }): Promise<{ id: string }>;
   findSessionWithUser(tokenHash: string): Promise<AuthSessionWithUser | null>;
+  updateSessionTokenHash(id: string, tokenHash: string): Promise<void>;
   revokeSessionIfActive(id: string, now: Date): Promise<boolean>;
+  revokeSessionForRotation(id: string, now: Date, replacedById: string): Promise<boolean>;
+  revokeAllFamilySessions(familyId: string, now: Date): Promise<number>;
   revokeSessionById(id: string, now: Date): Promise<void>;
   touchSessionLastUsed(id: string, now: Date): Promise<void>;
   revokeSessionByTokenHash(tokenHash: string, now: Date): Promise<void>;
@@ -187,6 +198,7 @@ export interface AppDb {
   findTypingChallengeForUser(challengeId: string, userId: string): Promise<TypingChallengeRecord | null>;
   findTypingChallengeById(challengeId: string): Promise<TypingChallengeRecord | null>;
   markChallengeStartedIfUnstarted(challengeId: string, userId: string, now: Date): Promise<void>;
+  pruneExpiredTypingChallenges(before: Date): Promise<void>;
 
   findScoreByChallengeId(challengeId: string): Promise<ScoreRecord | null>;
   commitVerifiedScore(input: CommitVerifiedScoreInput): Promise<{ inserted: boolean; newAchievements: string[] }>;

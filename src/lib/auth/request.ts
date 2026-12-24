@@ -1,8 +1,8 @@
 import { createD1Db, type AppDb } from "@/lib/db";
 import { AuthError } from "./errors";
-import { resolvePagesEnv, type AuthEnv } from "./env";
+import { getOptionalAuthSecret, resolvePagesEnv, type AuthEnv } from "./env";
 import { isSecureContext, readSessionToken } from "./cookies";
-import { readSession, type ReadSession } from "./session";
+import { readSessionWithMeta, type ReadSession } from "./session";
 import type { AuthUser } from "@/types/auth";
 
 export interface PagesBindings extends AuthEnv {
@@ -16,6 +16,9 @@ export interface RequestAuth {
   rawToken: string | null;
   secure: boolean;
   session: ReadSession | null;
+  rotatedConcurrently: boolean;
+  /** True when a rotated token was replayed after the grace window (family revoked). */
+  reuseDetected?: boolean;
 }
 
 export function requireD1Db(bindings: PagesBindings): AppDb {
@@ -39,16 +42,21 @@ export async function getRequestAuth(
   const secure = isSecureContext(request, env);
   const rawToken = readSessionToken(request.headers.get("cookie"), secure);
   if (!rawToken) {
-    return { env, db, user: null, rawToken: null, secure, session: null };
+    return { env, db, user: null, rawToken: null, secure, session: null, rotatedConcurrently: false };
   }
 
-  const session = await readSession(db, rawToken, { rotate: options.rotate ?? false });
+  const lookup = await readSessionWithMeta(db, rawToken, {
+    rotate: options.rotate ?? false,
+    secret: getOptionalAuthSecret(env),
+  });
   return {
     env,
     db,
-    user: session?.user ?? null,
+    user: lookup.session?.user ?? null,
     rawToken,
     secure,
-    session,
+    session: lookup.session,
+    rotatedConcurrently: lookup.rotatedConcurrently,
+    reuseDetected: lookup.reuseDetected ?? false,
   };
 }

@@ -1,6 +1,6 @@
 # Open-Source Setup & Release Guide (`think-to-type`)
 
-This repository is set up as a **single flagship open-source project** (`think-to-type`) with **Netlify Deploy Previews** for live contributor testing and **Cloudflare Pages + Pages Functions + D1** (gated by GitHub Environments) for Staging & Production releases.
+This repository is set up as a **single flagship open-source project** (`think-to-type`) with **Cloudflare Pages + Pages Functions + D1** for production releases and local/preview testing.
 
 ---
 
@@ -23,14 +23,13 @@ Under **Settings -> Branches -> Add branch protection rule** for `main`:
 3. Enable **Require status checks to pass before merging**: select `Typecheck, Lint, Test & Build` (`.github/workflows/ci.yml`).
 4. Disable force pushes and branch deletions.
 
-### Deployment Environments (`staging` & `production`)
+### Deployment Environments (`production`)
 Under **Settings -> Environments** create:
-1. **`staging`**: auto-deploys pushes to the `staging` branch when `CLOUDFLARE_DEPLOY_ENABLED` is `true`.
-2. **`production`**: add **Required reviewers** (yourself) so merging to `main` never deploys live until you click **Approve** in GitHub Actions.
+1. **`production`**: add **Required reviewers** (yourself) so merging to `main` never deploys live until you click **Approve** in GitHub Actions.
+*(Local/branch testing uses `wrangler.dev.jsonc` locally and Cloudflare Pages branch preview builds.)*
 
 Required Environment variables/secrets (only needed once Cloudflare deploy automation is enabled):
 - Secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (plus Pages secrets pushed via `npx wrangler pages secret put <KEY> --project-name ...`)
-- Variables (`staging`): `CLOUDFLARE_DEPLOY_ENABLED=true`, `STAGING_D1_DATABASE_ID`, `STAGING_APP_ORIGIN`, `STAGING_TURNSTILE_SITE_KEY`
 - Variables (`production`): `CLOUDFLARE_DEPLOY_ENABLED=true`, `PRODUCTION_D1_DATABASE_ID`, `PRODUCTION_APP_ORIGIN`, `PRODUCTION_TURNSTILE_SITE_KEY`
 
 ---
@@ -44,10 +43,18 @@ Required Environment variables/secrets (only needed once Cloudflare deploy autom
 
 ---
 
-## 3. Vercel Redirector & `/v1` Archive Glance (`SudiptaSanki/think-to-type` mirror, branch `main`)
+## 3. Vercel Redirector & `/v1` Archive Glance (Single-Repo via GitHub Actions)
 
-All development tasks land on the primary repository **`thinktotype/think-to-type`** (`main`). Because Vercel (`thinktotype.vercel.app`) is linked to the private GitHub repository **`SudiptaSanki/think-to-type`** (`main`), **two repositories stay live**:
-1. `.github/workflows/mirror-vercel.yml` automatically force-syncs every push on `thinktotype/think-to-type` (`main`) to `SudiptaSanki/think-to-type` (`main`) using repository secret `MIRROR_PAT` — never commit directly to `SudiptaSanki/think-to-type`.
-2. `vercel.json` builds `.vercel-redirect` (`framework: null`, install skipped) and issues an instant edge `301` redirect for `/` and every path except `/v1` (`/(?!v1(?:/|$)).+`) to `https://thinktotype.pages.dev`.
-3. Navigating manually to `/v1` on Vercel rewrites to `/v1/index.html` and serves the self-contained static **v1.0 Archive Glance** (`scripts/v1-glance.html`) without running `npm run build` or touching Cloudflare Pages `dist/`.
-4. Keep Vercel connected to **`SudiptaSanki/think-to-type`** (`main`) with **Framework Preset** = `Other`, **Root Directory** blank, build/output/install overrides **OFF**, and Ignored Build Step set so non-redirector pushes skip Vercel rebuilds (`git diff --quiet HEAD^ HEAD -- vercel.json scripts/build-redirector.mjs scripts/v1-glance.html`).
+All development, PRs, issues, CI checks, and redirect deployments run strictly from **`thinktotype/think-to-type`** (`main`). No second mirror repository is required.
+1. `.github/workflows/deploy-vercel-redirector.yml` deploys **only** a minimal redirect bundle (`vercel.json`, `scripts/build-redirector.mjs`, `scripts/v1-glance.html`) to Vercel via `vercel deploy --prod` whenever those files change on `main` (or via manual dispatch). `src/`, `functions/`, `package.json`, and secrets are never uploaded to Vercel.
+2. Add repository secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` in **`thinktotype/think-to-type` -> Settings -> Secrets and variables -> Actions**.
+3. Disconnect the old personal Git integration in the Vercel Project Settings so Vercel stops waiting on a second repo, then archive or delete the old mirror repository once the Action succeeds.
+4. `vercel.json` issues an instant edge `301` redirect for `/` and every path except `/v1` (`/(?!v1(?:/|$)).+`) to `https://thinktotype.pages.dev`, while `/v1` serves `scripts/v1-glance.html` locally.
+
+---
+
+## 4. Keeping Secrets & Security Patches Private in a Public Repo
+
+- **Keys, OAuth secrets, D1 IDs, and runtime configs:** Never committed to Git (blocked by `.gitignore` and validated by `scripts/preflight.mjs`). Store exclusively in Cloudflare Pages Secrets and GitHub Actions Environment Secrets.
+- **Drafting private security fixes before public release:** Enable **Private vulnerability reporting / Security Advisories** in `thinktotype/think-to-type` -> **Settings -> Code security** so fixes can be drafted in a temporary private fork before merging publicly.
+- **Protecting sensitive directories:** Keep branch protection + `.github/CODEOWNERS` active so changes under `src/lib/auth/`, `src/lib/security/`, `src/lib/db/`, `functions/`, `migrations/`, and `.github/` always require maintainer approval.

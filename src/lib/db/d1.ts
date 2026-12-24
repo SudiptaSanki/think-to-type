@@ -202,8 +202,8 @@ export function createD1Db(db: D1Database): AppDb {
       const id = randomToken(18);
       await db
         .prepare(
-          `INSERT INTO "AuthSession" ("id", "tokenHash", "userId", "createdAt", "lastUsedAt", "expiresAt")
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO "AuthSession" ("id", "tokenHash", "userId", "createdAt", "lastUsedAt", "expiresAt", "familyId", "absoluteExpiresAt")
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -212,6 +212,8 @@ export function createD1Db(db: D1Database): AppDb {
           input.createdAt.toISOString(),
           input.lastUsedAt.toISOString(),
           input.expiresAt.toISOString(),
+          input.familyId ?? id,
+          input.absoluteExpiresAt ? input.absoluteExpiresAt.toISOString() : null,
         )
         .run();
       return { id };
@@ -220,7 +222,7 @@ export function createD1Db(db: D1Database): AppDb {
     async findSessionWithUser(tokenHash) {
       const row = await db
         .prepare(
-          `SELECT s."id", s."tokenHash", s."userId", s."createdAt", s."lastUsedAt", s."expiresAt", s."revokedAt",
+          `SELECT s."id", s."tokenHash", s."userId", s."createdAt", s."lastUsedAt", s."expiresAt", s."revokedAt", s."familyId", s."absoluteExpiresAt", s."replacedById",
                   u."id" AS "u_id", u."name" AS "u_name", u."username" AS "u_username",
                   u."email" AS "u_email", u."image" AS "u_image"
            FROM "AuthSession" s
@@ -239,6 +241,9 @@ export function createD1Db(db: D1Database): AppDb {
         lastUsedAt: parseDate(row.lastUsedAt),
         expiresAt: parseDate(row.expiresAt),
         revokedAt: parseNullableDate(row.revokedAt),
+        familyId: typeof row.familyId === "string" ? row.familyId : null,
+        absoluteExpiresAt: parseNullableDate(row.absoluteExpiresAt),
+        replacedById: typeof row.replacedById === "string" ? row.replacedById : null,
         user: {
           id: String(row.u_id),
           name: typeof row.u_name === "string" ? row.u_name : null,
@@ -261,6 +266,36 @@ export function createD1Db(db: D1Database): AppDb {
         .bind(at, id, at)
         .run();
       return Number(res.meta?.changes ?? 0) === 1;
+    },
+
+    async updateSessionTokenHash(id, tokenHash) {
+      await db
+        .prepare(`UPDATE "AuthSession" SET "tokenHash" = ? WHERE "id" = ?`)
+        .bind(tokenHash, id)
+        .run();
+    },
+
+    async revokeSessionForRotation(id, now, replacedById) {
+      const at = now.toISOString();
+      const res = await db
+        .prepare(
+          `UPDATE "AuthSession"
+           SET "revokedAt" = ?, "replacedById" = ?
+           WHERE "id" = ? AND "revokedAt" IS NULL AND "expiresAt" > ?`,
+        )
+        .bind(at, replacedById, id, at)
+        .run();
+      return Number(res.meta?.changes ?? 0) === 1;
+    },
+
+    async revokeAllFamilySessions(familyId, now) {
+      const res = await db
+        .prepare(
+          `UPDATE "AuthSession" SET "revokedAt" = ? WHERE "familyId" = ? AND "revokedAt" IS NULL`,
+        )
+        .bind(now.toISOString(), familyId)
+        .run();
+      return Number(res.meta?.changes ?? 0);
     },
 
     async revokeSessionById(id, now) {
@@ -429,6 +464,13 @@ export function createD1Db(db: D1Database): AppDb {
            WHERE "id" = ? AND "userId" = ? AND "startedAt" IS NULL AND "consumedAt" IS NULL AND "expiresAt" > ?`,
         )
         .bind(at, challengeId, userId, at)
+        .run();
+    },
+
+    async pruneExpiredTypingChallenges(before) {
+      await db
+        .prepare(`DELETE FROM "TypingChallenge" WHERE "expiresAt" < ?`)
+        .bind(before.toISOString())
         .run();
     },
 

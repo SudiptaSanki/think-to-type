@@ -20,6 +20,7 @@ import {
   Swords,
 } from "lucide-react";
 import { ARCADE_GAMES, type ArcadeGameInfo } from "@/modules/arcade/registry";
+import { usePageMeta } from "@/lib/seo/usePageMeta";
 import { ContourPattern, StarburstMark } from "@/components/TactileMotifs";
 
 function GameIcon({
@@ -293,6 +294,12 @@ function FannedArcadeCard({
 }
 
 export function GamesHubPage() {
+  usePageMeta({
+    title: "Typing Arcade Mini-Games | Think to Type",
+    description:
+      "Play five free typing games designed to build reflex speed, pacing, accuracy, vocabulary, and number-row fluency.",
+    path: "/games",
+  });
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"ALL" | "EASY" | "MEDIUM" | "HARD">("ALL");
   const [searchQuery, setSearchQuery] = useState("");

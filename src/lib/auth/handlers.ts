@@ -232,6 +232,20 @@ export async function handleSession(request: Request, bindings: PagesBindings): 
     }
 
     const auth = await getRequestAuth(request, bindings, { rotate: true });
+    if (auth.rotatedConcurrently) {
+      return noStoreJson(
+        { error: "Session refreshed in another request. Retry.", rotated: true },
+        { status: 409 },
+      );
+    }
+    if (auth.reuseDetected) {
+      const revoked = noStoreJson(
+        { error: "Session revoked. Sign in again.", revoked: true },
+        { status: 401 },
+      );
+      clearSessionCookie(revoked, auth.secure);
+      return revoked;
+    }
     const linkedProviders = auth.user ? await db.listUserProviders(auth.user.id) : [];
     const response = noStoreJson({
       user: auth.user,
@@ -259,7 +273,8 @@ export async function handleLogout(request: Request, bindings: PagesBindings): P
     }
 
     const db = requireD1Db(bindings);
-    const subject = await hashRateLimitSubject(getClientIp(request), requireAuthSecret(env));
+    const authSecret = requireAuthSecret(env);
+    const subject = await hashRateLimitSubject(getClientIp(request), authSecret);
     const limit = await enforceRateLimit({ db, env, action: "logout", subject });
     if (!limit.allowed) {
       return noStoreJson(
@@ -269,7 +284,7 @@ export async function handleLogout(request: Request, bindings: PagesBindings): P
     }
 
     const auth = await getRequestAuth(request, bindings);
-    await revokeSession(db, auth.rawToken);
+    await revokeSession(db, auth.rawToken, new Date(), authSecret);
     logAuthEvent("sign_out", {}, "info");
 
     const response = noStoreJson({ ok: true });

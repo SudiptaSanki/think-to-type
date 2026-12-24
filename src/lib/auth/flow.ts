@@ -185,9 +185,9 @@ export async function completeAuth(input: CompleteAuthInput): Promise<CompleteAu
 
   if (input.currentSessionToken) {
     // Rotate the existing session on a successful link to prevent fixation.
-    await revokeSession(input.db, input.currentSessionToken, now).catch(() => undefined);
+    await revokeSession(input.db, input.currentSessionToken, now, secret).catch(() => undefined);
   }
-  const session = await createSession(input.db, user.id, { now });
+  const session = await createSession(input.db, user.id, { now, secret });
 
   const event = applied.created
     ? "account_created"

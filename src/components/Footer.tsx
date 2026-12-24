@@ -31,6 +31,9 @@ export function Footer() {
             <Link to="/practice?mode=custom" className="text-sm text-muted hover:text-foreground transition-colors">
               Custom Timers
             </Link>
+            <Link to="/guides" className="text-sm text-muted hover:text-foreground transition-colors">
+              Typing Guides
+            </Link>
           </div>
 
           <div className="flex flex-col gap-2.5">
@@ -77,8 +80,12 @@ export function Footer() {
           <div>
             &copy; {new Date().getFullYear()} Think to Type
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-5">
             <Link to="/leaderboard" className="hover:text-foreground transition-colors">Leaderboard</Link>
+            <Link to="/about" className="hover:text-foreground transition-colors">About</Link>
+            <Link to="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
+            <Link to="/terms" className="hover:text-foreground transition-colors">Terms</Link>
+            <Link to="/contact" className="hover:text-foreground transition-colors">Contact</Link>
             <Link to="/profile" className="hover:text-foreground transition-colors">Profile</Link>
             <Link to="/login" className="hover:text-foreground transition-colors">Sign in</Link>
           </div>

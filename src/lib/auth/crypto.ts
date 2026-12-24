@@ -66,6 +66,38 @@ export async function hmacHex(value: string, secret: string): Promise<string> {
   return hexEncode(new Uint8Array(signature));
 }
 
+/**
+ * Derive a purpose-specific pepper from the root AUTH_SECRET via HKDF, so a
+ * leak of one stored hash class does not expose keys for another. Each label
+ * is a separate domain: "session-token-v1", "oauth-state-v1", etc.
+ */
+export async function derivePepperHex(secret: string, label: string): Promise<string> {
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    "HKDF",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: encoder.encode("think-to-type/pepper/v1"),
+      info: encoder.encode(label),
+    },
+    baseKey,
+    256,
+  );
+  return hexEncode(new Uint8Array(bits));
+}
+
+/** Keyed ("peppered") hash for stored bearer material such as session tokens. */
+export async function pepperedHashHex(value: string, secret: string, label: string): Promise<string> {
+  const pepper = await derivePepperHex(secret, label);
+  return hmacHex(value, pepper);
+}
+
 /** Compare secrets without early exit. Length is not secret-critical here. */
 export function constantTimeEqual(left: string, right: string): boolean {
   const a = encoder.encode(left);

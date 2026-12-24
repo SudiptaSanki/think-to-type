@@ -1,4 +1,4 @@
-import { hmacHex } from "@/lib/auth/crypto";
+import { pepperedHashHex } from "@/lib/auth/crypto";
 import { requireAuthSecret, resolvePagesEnv } from "@/lib/auth/env";
 import { AuthError } from "@/lib/auth/errors";
 import { getClientIp, isSameOriginPost } from "@/lib/auth/http";
@@ -101,8 +101,16 @@ export async function handleSubmitScore(
     if (!challenge) return noStoreJson({ error: "Challenge not found." }, { status: 404 });
     if (!user?.username) return noStoreJson({ error: "Claim a username before saving scores." }, { status: 403 });
 
-    const idempotencyHash = await hmacHex(`${auth.user.id}:${challengeId}:${idempotencyKey}`, secret);
-    const resultHash = await hmacHex(`typing-score:v1:${challengeId}:${typedText}`, secret);
+    const idempotencyHash = await pepperedHashHex(
+      `idempotency:${auth.user.id}:${challengeId}:${idempotencyKey}`,
+      secret,
+      "score-integrity-v1",
+    );
+    const resultHash = await pepperedHashHex(
+      `typing-score:v1:${challengeId}:${typedText}`,
+      secret,
+      "score-integrity-v1",
+    );
     if (challenge.consumedAt) {
       if (challenge.idempotencyHash !== idempotencyHash || challenge.resultHash !== resultHash) {
         return noStoreJson({ error: "This challenge has already been submitted." }, { status: 409 });
